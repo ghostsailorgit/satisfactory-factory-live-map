@@ -106,6 +106,11 @@ function zeichne() {
 
   schichten.strom = el('g', { class: 'strom' }, svg);
   el('path', { d: geo.cables.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('') }, schichten.strom);
+  // Masten erst beim Hineinzoomen; sonst laufen Leitungen scheinbar ins Leere, besonders bei Masten dicht nebeneinander
+  (geo.masten || []).forEach(([x, y, n, an, max]) => {
+    const c = el('circle', { cx: x, cy: y, r: 0.6, class: 'mast' }, schichten.strom);
+    c.dataset.tipp = `${dt(n)}|${an} von ${max} Anschlüssen belegt`;
+  });
 
   schichten.baender = el('g', { class: 'baender' }, svg);
   const jeStufe = {};

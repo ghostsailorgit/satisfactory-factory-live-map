@@ -147,6 +147,8 @@ button, input { font: inherit; color: inherit; }
 .baender path { fill: none; stroke: var(--band); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .baender .t1 { stroke-width: 1.2; opacity: .75; } .baender .t2 { stroke-width: 1.8; opacity: .85; } .baender .t3, .baender .t4, .baender .t5, .baender .t6 { stroke-width: 2.4; }
 .strom path { fill: none; stroke: var(--strom); stroke-width: 1; opacity: .55; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.strom .mast { display: none; fill: var(--grund); stroke: var(--strom); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#karte.nah .strom .mast { display: inline; }
 .maschine { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .maschine.voll { fill: var(--ficsit); stroke: var(--ficsit); }
 .maschine.teil { fill: color-mix(in srgb, var(--ficsit) 25%, var(--grund)); stroke: var(--ficsit); }

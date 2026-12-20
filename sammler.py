@@ -76,6 +76,10 @@ def build_geo():
     extr = frm("getExtractor")
     belts = frm("getBelts")
     cables = frm("getCables")
+    try:
+        poles = frm("getPowerPoles")
+    except Exception:  # ältere FRM-Versionen kennen den Endpunkt nicht
+        poles = []
     nodes = frm("getResourceNode")
     hub = frm("getHUBTerminal")
     rails = frm("getTrainRails")
@@ -116,6 +120,16 @@ def build_geo():
         if len(flat) >= 4:
             rail_lines.append(flat)
     bahnhoefe = [{"n": s.get("Name", ""), "x": m(s["location"]["x"]), "y": m(s["location"]["y"])} for s in stations if s.get("location")]
+    # Masten: gestapelte Masten (gleiche Stelle, andere Höhe) nur einmal, mit der Summe ihrer Anschlüsse
+    masten = {}
+    for p in poles:
+        loc = p.get("location") or {}
+        if "x" not in loc:
+            continue
+        k = (m(loc["x"]), m(loc["y"]))
+        e = masten.setdefault(k, [k[0], k[1], p.get("Name", ""), 0, 0])
+        e[3] += p.get("Connections", 0)
+        e[4] += p.get("MaxConnections", 0)
     cable_lines = []
     for c in cables:
         a, z = c.get("location0"), c.get("location1")
@@ -148,7 +162,7 @@ def build_geo():
     write("geo.json", {
         "stand": int(time.time()), "bounds": bounds,
         "machines": machines, "generators": generators, "extractors": extractors,
-        "belts": belt_lines, "cables": cable_lines, "nodes": res,
+        "belts": belt_lines, "cables": cable_lines, "masten": list(masten.values()), "nodes": res,
         "hub": {"x": m(h["x"]), "y": m(h["y"])} if h else None,
         "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe, "klassen": {k: v for k, v in klassen.items() if v},
     })
