@@ -382,11 +382,11 @@ function fluss() {
     });
   }
   // Strom: Brennstoff gehört zu den Kraftwerken, hier nur als Satz
-  const strom = kette.filter(([a, b, v]) => b === 'Kraftwerke' && v > 0.05 && a !== 'Water'); // Kühlwasser gehört zu den Kraftwerken
+  const strom = kette.filter(([, b, v]) => b === 'Kraftwerke' && v > 0.05);
   const satz = $('#ketten-strom');
   satz.replaceChildren();
   if (strom.length && !alles) {
-    const teile = strom.map(([a, , v]) => `${fmt(v, v < 10 ? 1 : 0)}${a === 'Water' ? ' m³' : ''} ${dtm(a)}`);
+    const teile = strom.map(([a, , v]) => (a === 'Water' ? `${fmt(v)} m³ Kühlwasser` : `${fmt(v, v < 10 ? 1 : 0)} ${dtm(a)}`));
     satz.append(`Für Strom gehen außerdem ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]} pro Minute in die Kraftwerke. `);
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'wort'; b.textContent = 'Kraftwerke ansehen';
@@ -642,6 +642,7 @@ function alleNamen() {
   for (const m of geo.machines) { n.add(m.n); m.out.forEach((o) => n.add(o)); m.in.forEach((i) => n.add(i)); }
   for (const x of geo.nodes) n.add(x.t);
   for (const x of [...geo.generators, ...geo.extractors]) n.add(x.n);
+  for (const x of geo.extractors) if (x.r) n.add(x.r); // auch Wasser und Öl, die es nicht als Vorkommen gibt
   for (const [name] of lager?.summe || []) n.add(name);
   for (const k of lager?.kisten || []) n.add(k.n);
   n.delete('');
@@ -656,7 +657,10 @@ function treffer(name) {
   lager?.kisten.forEach((k, i) => { if (k.n === name || k.inv.some(([n]) => n === name)) kisten.push(i); });
   geo.nodes.forEach((x, i) => { if (x.t === name) vorkommen.push(i); });
   // Kraftwerke und Förderer markiert die Suche direkt (sie haben keine Nummer wie die Maschinen)
-  const kraftwerke = geo.generators.filter((g) => g.n === name), foerderer = geo.extractors.filter((e) => e.n === name);
+  // Kraftwerke auch, wenn sie es verbrennen oder damit kühlen; Förderer auch, wenn sie es fördern
+  const nutzen = new Set((lager?.kraftwerke || []).filter((k) => k.f === name || (name === 'Water' && k.wb)).map((k) => key(k.x, k.y)));
+  const kraftwerke = geo.generators.filter((g) => g.n === name || nutzen.has(key(g.x, g.y)));
+  const foerderer = geo.extractors.filter((e) => e.n === name || e.r === name);
   return { maschinen, kisten, vorkommen, kraftwerke, foerderer, anlagen: [...kraftwerke, ...foerderer], verbraucher: verbraucher && maschinen.length > 0 };
 }
 const anzahl = (n, eins, viele) => `${fmt(n)} ${n === 1 ? eins : viele}`;
@@ -721,7 +725,10 @@ function engpaesse() {
   }
   for (const e of geo.extractors) { angebot[e.r] = (angebot[e.r] || 0) + e.max; (foerderer[e.r] ||= []).push(e); }
   const fuerStrom = {}; // Brennstoff der Kraftwerke bei Volllast
-  for (const g of kraftwerksGruppen()) if (g.f) { bedarf[g.f] = (bedarf[g.f] || 0) + g.bedarf; fuerStrom[g.f] = (fuerStrom[g.f] || 0) + g.bedarf; }
+  for (const g of kraftwerksGruppen()) {
+    if (g.f) { bedarf[g.f] = (bedarf[g.f] || 0) + g.bedarf; fuerStrom[g.f] = (fuerStrom[g.f] || 0) + g.bedarf; }
+    if (g.wasser) { bedarf.Water = (bedarf.Water || 0) + g.wasser; fuerStrom.Water = (fuerStrom.Water || 0) + g.wasser; } // ohne Kühlwasser fällt der Strom aus
+  }
   const frei = {};
   geo.nodes.forEach((n) => { if (!n.e) (frei[n.t] ||= []).push(n); });
   const hub = geo.hub || { x: 0, y: 0 };
@@ -784,7 +791,10 @@ function verteilung(name) {
     if (m.inMax?.[name]) { const g = gruppe(nutzer, `${m.n}|${m.r}`, { n: m.n, r: m.r, idx: [], wert: 0 }); g.idx.push(i); g.wert += m.inMax[name]; }
   });
   for (const e of geo.extractors) if (e.r === name) { const g = gruppe(quellen, e.n, { n: e.n, anlagen: [], wert: 0 }); g.anlagen.push(e); g.wert += e.max; }
-  for (const k of kraftwerksGruppen()) if (k.f === name) nutzer.set(k.n, { n: k.n, anlagen: k.liste, wert: k.bedarf, strom: true });
+  for (const k of kraftwerksGruppen()) {
+    if (k.f === name) nutzer.set(k.n, { n: k.n, anlagen: k.liste, wert: k.bedarf, strom: true });
+    if (name === 'Water' && k.wasser) nutzer.set(`${k.n}|Wasser`, { n: k.n, anlagen: k.liste, wert: k.wasser, strom: true });
+  }
   const sortiert = (map) => [...map.values()].sort((a, b) => b.wert - a.wert);
   const summe = (l) => l.reduce((x, g) => x + g.wert, 0);
   const q = sortiert(quellen), v = sortiert(nutzer);
@@ -930,6 +940,7 @@ function kraftwerksGruppen() {
     return {
       n, liste, f, e, mw: liste.reduce((s, k) => s + k.cap, 0),
       bedarf: e ? liste.reduce((s, k) => s + (k.cap * 60) / e, 0) : 0, // Brennstoff pro Minute, wenn alle voll laufen
+      wasser: liste.reduce((s, k) => s + (k.wb || 0), 0), // Kühlwasser pro Minute bei Volllast (Kohle, Kernkraft)
       leer: liste.filter((k) => !k.f), ohneWasser: liste.filter((k) => k.wasser === false),
       reicht: mit.length ? Math.min(...mit.map((k) => (k.menge * (k.e || e)) / k.cap)) : 0, // Sekunden bis zum ersten leeren Puffer
     };
@@ -969,6 +980,13 @@ function zeichneKraftwerke() {
       p.append(knopfFuer(g.f, dt(g.f)), `: ${menge(v.angebot)} / min möglich. `);
       saetze.push(andere > 0.5 ? `Andere Verbraucher brauchen ${menge(andere)}, die ${dtm(g.n)} bei Volllast ${menge(g.bedarf)}.` : `Die ${dtm(g.n)} brauchen bei Volllast ${menge(g.bedarf)}.`);
       saetze.push(knapp ? `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))}, der Vorrat in den Kraftwerken reicht dann ${spanne(g.reicht)}.` : `Übrig bleiben ${menge(bleibt - g.bedarf)}.`);
+    }
+    if (g.wasser) {
+      // Kühlwasser: ohne Wasser stehen die Generatoren genauso still wie ohne Brennstoff
+      const w = verteilung('Water'), andere = w.bedarf - g.wasser, bleibt = w.angebot - andere;
+      const fehlt = g.wasser - Math.max(0, bleibt);
+      saetze.push(`Dazu ${menge(g.wasser)} m³ Kühlwasser pro Minute bei Volllast, die Pumpen schaffen ${menge(w.angebot)} m³${andere > 0.5 ? `, andere brauchen davon ${menge(andere)} m³` : ''}.`);
+      if (fehlt > 0.5) { saetze.push(`Es fehlen ${menge(fehlt)} m³, dann laufen nicht alle ${dtm(g.n)}.`); knapp = true; }
     }
     if (g.leer.length) saetze.push(`${g.leer.length === g.liste.length ? 'Alle' : fmt(g.leer.length)} ohne Brennstoff.`);
     if (g.ohneWasser.length) saetze.push(`${g.ohneWasser.length === g.liste.length ? 'Alle' : fmt(g.ohneWasser.length)} ohne Wasser.`);

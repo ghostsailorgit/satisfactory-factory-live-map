@@ -460,7 +460,8 @@ def build_lager():
                            "cap": round(g.get("ProductionCapacity", 0), 1),
                            "f": brennstoff["Name"] if brennstoff else "", "menge": round(brennstoff["Amount"], 1) if brennstoff else 0,
                            "e": energie.get(brennstoff["Name"]) if brennstoff else None,
-                           "wasser": (zusatz.get("Amount", 0) > 0) if zusatz.get("Capacity") else None})
+                           "wasser": (zusatz.get("Amount", 0) > 0) if zusatz.get("Capacity") else None,
+                           "wb": round(zusatz.get("MaxConsumed", 0), 2) if zusatz.get("Capacity") else 0})  # Kühlwasser pro Minute bei Volllast
     isc = lambda n, a: round(a / stapel[n] / ISC_PLAETZE, 3) if stapel.get(n) else None
     belegt = sum(k["belegt"] for k in kisten)
     plaetze = sum(k["slots"] for k in kisten)

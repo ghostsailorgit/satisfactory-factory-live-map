@@ -25,7 +25,8 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
   - **Alles** zeigt die ganze Fabrik als Flussdiagramm (Sankey). Fährt man über einen Knoten, leuchtet die ganze Kette auf.
   - Am Handy stehen die Karten untereinander, jede Karte nennt ihre Zufuhr.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
-  - Jede Kraftwerksart zeigt, wie viel Brennstoff sie bei Volllast braucht. Dazu steht da, wie viel davon nach den anderen Verbrauchern übrig bleibt, etwa nach den Gießereien bei Kohle.
+  - Jede Kraftwerksart zeigt, wie viel Brennstoff und Kühlwasser sie bei Volllast braucht und ob die Pumpen reichen. Fehlt Wasser, erscheint das wie fehlender Brennstoff unter den Engpässen.
+  - Beim Brennstoff steht dabei, wie viel nach den anderen Verbrauchern übrig bleibt, etwa nach den Gießereien bei Kohle.
   - Reicht der Nachschub nicht, steht da, wie lange der Vorrat in den Kraftwerken hält.
   - Kraftwerke ohne Brennstoff oder Wasser sind auf der Karte rot umrandet. Ein Klick zeigt sie im Plan.
 - **Nächste Ziele:** Was die nächste Phase des Weltraumlifts braucht und welche Meilensteine offen sind. Für jedes Teil steht da, wie viel schon abgegeben ist, wie viel im Lager liegt und wie lange die Fabrik für den Rest braucht. Ist ein Rezept noch gesperrt, nennt die Seite den Meilenstein, der es freischaltet. Bei jedem Meilenstein sieht man, was noch fehlt.
