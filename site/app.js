@@ -28,7 +28,7 @@ function iconImg(name, cls = 'ico') {
   return i;
 }
 
-let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [], folgeZug = null, lager = null, markierteKisten = [];
+let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [], folgeZug = null, lager = null, markierteKisten = [], markierteVorkommen = [];
 // Anzeigenamen in der eingestellten Sprache (namen.json vom Sammler); intern bleiben die Spielnamen
 let namen = {};
 const dt = (n) => namen[n] || n;
@@ -41,6 +41,8 @@ function el(name, attrs = {}, parent) {
   return n;
 }
 
+const REINHEIT = { Pure: 'rein', Normal: 'normal', Impure: 'unrein' };
+
 /* ---------------------------------------------------------------- Karte zeichnen */
 function zeichne() {
   svg.replaceChildren();
@@ -52,11 +54,11 @@ function zeichne() {
   el('path', { d, class: 'r100' }, raster);
 
   schichten.rohstoffe = el('g', {}, svg);
-  for (const n of geo.nodes) {
+  geo.nodes.forEach((n, i) => {
     const r = n.p === 'Pure' ? 9 : n.p === 'Normal' ? 7 : 5;
-    const p = el('path', { d: `M${n.x} ${n.y - r}L${n.x + r} ${n.y}L${n.x} ${n.y + r}L${n.x - r} ${n.y}Z`, class: `vorkommen${n.e ? ' genutzt' : ''}` }, schichten.rohstoffe);
-    p.dataset.tipp = `${dt(n.t)}|${{ Pure: 'rein', Normal: 'normal', Impure: 'unrein' }[n.p] || n.p}${n.e ? ', wird abgebaut' : ', frei'}`;
-  }
+    const p = el('path', { d: `M${n.x} ${n.y - r}L${n.x + r} ${n.y}L${n.x} ${n.y + r}L${n.x - r} ${n.y}Z`, class: `vorkommen${n.e ? ' genutzt' : ''}${markierteVorkommen.includes(i) ? ' markiert' : ''}` }, schichten.rohstoffe);
+    p.dataset.tipp = `${dt(n.t)}|${REINHEIT[n.p] || n.p}${n.e ? ', wird abgebaut' : ', frei'}`;
+  });
 
   schichten.strom = el('g', { class: 'strom' }, svg);
   el('path', { d: geo.cables.map(([a, b, c, e]) => `M${a} ${b}L${c} ${e}`).join('') }, schichten.strom);
@@ -112,6 +114,8 @@ function zeichne() {
   zeichneZuege();
   zeichneSpieler();
   zeichneLager();
+  vorkommenTafel();
+  fuelleVorschlaege();
 }
 
 function zustandVon(m) {
@@ -189,7 +193,7 @@ svg.addEventListener('pointerup', los);
 svg.addEventListener('pointercancel', los);
 svg.addEventListener('pointerleave', () => { $('#tipp').hidden = true; });
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoom(b.dataset.zoom > 0 ? 1 / 1.5 : 1.5)));
-$('[data-ganz]').addEventListener('click', () => { markiere([]); markiereKisten([]); ganz(); });
+$('[data-ganz]').addEventListener('click', () => { leereSuche(); markiereAlles(); ganz(); });
 document.querySelectorAll('[data-ebene]').forEach((c) => c.addEventListener('change', () => schichten[c.dataset.ebene]?.classList.toggle('aus', !c.checked)));
 window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fluss') fluss(); });
 
@@ -240,17 +244,24 @@ function tippZeigen(e) {
 }
 
 /* ---------------------------------------------------------------- Tafel */
-function markiere(idx) {
-  markiert = idx;
-  if (idx.length && markierteKisten.length) markiereKisten([]);
+// Hebt Maschinen, Kisten und Vorkommen hervor und zoomt so, dass alle zu sehen sind
+function markiereAlles({ maschinen = [], kisten = [], vorkommen = [] } = {}) {
+  markiert = maschinen; markierteKisten = kisten; markierteVorkommen = vorkommen;
   faerbe();
-  if (!idx.length) return;
-  const ms = idx.map((i) => geo.machines[i]);
-  const xs = ms.map((m) => m.x), ys = ms.map((m) => m.y);
-  passe(Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60);
+  schichten.lager?.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('markiert', kisten.includes(i)));
+  schichten.rohstoffe?.querySelectorAll('path').forEach((p, i) => p.classList.toggle('markiert', vorkommen.includes(i)));
+  for (const [ebene, liste] of [['lager', kisten], ['rohstoffe', vorkommen], ['maschinen', maschinen]]) {
+    const c = $(`[data-ebene=${ebene}]`);
+    if (liste.length && !c.checked) { c.checked = true; schichten[ebene].classList.remove('aus'); }
+  }
+  const pkt = [...maschinen.map((i) => geo.machines[i]), ...kisten.map((i) => lager.kisten[i]), ...vorkommen.map((i) => geo.nodes[i])];
+  if (!pkt.length) return;
+  const xs = pkt.map((p) => p.x), ys = pkt.map((p) => p.y);
+  passe(Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) + 50, Math.max(...ys) + 50);
 }
+const markiere = (idx) => markiereAlles({ maschinen: idx });
 
-const offen = { steht: false, prod: false, lager: false };
+const offen = { steht: false, prod: false, lager: false, vorkommen: false };
 function kuerze(liste, knopf, wer, n, wort) {
   const alle = [...liste.children];
   alle.forEach((li, i) => { li.hidden = !offen[wer] && i >= n; });
@@ -329,6 +340,11 @@ function tafel() {
       <span class="bar"><span style="width:${Math.min(100, ((p.prod || 0) / Math.max(p.cap || 0, 1)) * 100)}%"></span></span>
       <span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? `${fmt(-netto, 1)} pro Minute zu wenig` : netto > 1 ? `${fmt(netto, 1)} übrig` : 'wird ganz verbraucht'} · möglich ${fmt(p.cap, 0)}</span>`;
     li.querySelector('.name').textContent = dt(name);
+    li.tabIndex = 0; li.classList.add('klickbar');
+    li.title = `${dt(name)}: Hersteller, Lager und Vorkommen im Plan zeigen`;
+    const zeig = () => { $('#suche').value = dt(name); suche(true); };
+    li.addEventListener('click', zeig);
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter') zeig(); });
     const ico = iconImg(name);
     if (ico) li.querySelector('.name').prepend(ico);
     ol.appendChild(li);
@@ -401,6 +417,84 @@ function zeichneSpieler() {
   }
   for (const g of da.values()) g.remove();
 }
+/* ---------------------------------------------------------------- Suche */
+// Alle Namen, die im Plan vorkommen (intern englisch, angezeigt in der eingestellten Sprache)
+function alleNamen() {
+  const n = new Set();
+  for (const m of geo.machines) { n.add(m.n); m.out.forEach((o) => n.add(o)); }
+  for (const x of geo.nodes) n.add(x.t);
+  for (const [name] of lager?.summe || []) n.add(name);
+  for (const k of lager?.kisten || []) n.add(k.n);
+  n.delete('');
+  return [...n];
+}
+function treffer(name) {
+  const maschinen = [], kisten = [], vorkommen = [];
+  geo.machines.forEach((m, i) => { if (m.n === name || m.out.includes(name)) maschinen.push(i); });
+  lager?.kisten.forEach((k, i) => { if (k.n === name || k.inv.some(([n]) => n === name)) kisten.push(i); });
+  geo.nodes.forEach((x, i) => { if (x.t === name) vorkommen.push(i); });
+  return { maschinen, kisten, vorkommen };
+}
+const anzahl = (n, eins, viele) => `${fmt(n)} ${n === 1 ? eins : viele}`;
+function suche(zoomen) {
+  const q = $('#suche').value.trim().toLowerCase(), aus = $('#such-ergebnis');
+  if (!q || !geo) { aus.hidden = true; markiereAlles(); return; }
+  const namen = alleNamen();
+  const genau = namen.filter((n) => dt(n).toLowerCase() === q || n.toLowerCase() === q);
+  const gefunden = genau.length ? genau : namen.filter((n) => dt(n).toLowerCase().includes(q) || n.toLowerCase().includes(q));
+  const t = { maschinen: [], kisten: [], vorkommen: [] };
+  for (const n of gefunden) { const x = treffer(n); for (const k in t) t[k].push(...x[k]); }
+  for (const k in t) t[k] = [...new Set(t[k])];
+  const teile = [];
+  if (t.maschinen.length) teile.push(anzahl(t.maschinen.length, 'Maschine', 'Maschinen'));
+  if (t.kisten.length) teile.push(anzahl(t.kisten.length, 'Behälter', 'Behälter'));
+  if (t.vorkommen.length) teile.push(anzahl(t.vorkommen.length, 'Vorkommen', 'Vorkommen'));
+  aus.hidden = false;
+  aus.textContent = !gefunden.length ? 'Nichts gefunden'
+    : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dt).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dt).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
+  if (zoomen) markiereAlles(t);
+}
+function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; }
+function fuelleVorschlaege() {
+  const dl = $('#such-vorschlaege');
+  dl.replaceChildren(...alleNamen().map(dt).sort((a, b) => a.localeCompare(b, 'de')).map((n) => Object.assign(document.createElement('option'), { value: n })));
+}
+$('#suche').addEventListener('input', () => suche(false));
+$('#suche').addEventListener('change', () => suche(true));
+$('#suche').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); suche(true); }
+  if (e.key === 'Escape') { leereSuche(); markiereAlles(); }
+});
+
+/* ---------------------------------------------------------------- Freie Vorkommen */
+function vorkommenTafel() {
+  const frei = {};
+  geo.nodes.forEach((n, i) => { if (!n.e) (frei[n.t] ||= []).push(i); });
+  const hub = geo.hub || { x: 0, y: 0 };
+  const zeilen = Object.entries(frei).map(([t, idx]) => {
+    const ab = Math.min(...idx.map((i) => Math.hypot(geo.nodes[i].x - hub.x, geo.nodes[i].y - hub.y)));
+    const je = { Pure: 0, Normal: 0, Impure: 0 };
+    idx.forEach((i) => { je[geo.nodes[i].p] = (je[geo.nodes[i].p] || 0) + 1; });
+    return { t, idx, ab, je };
+  }).sort((a, b) => a.ab - b.ab);
+  const liste = $('#vorkommen-liste');
+  liste.replaceChildren();
+  for (const z of zeilen) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.innerHTML = '<span></span><small></small>';
+    b.firstChild.textContent = dt(z.t);
+    const ico = iconImg(z.t);
+    if (ico) b.firstChild.prepend(ico);
+    const rein = Object.entries(z.je).filter(([, n]) => n).map(([p, n]) => `${n} ${REINHEIT[p] || p}`).join(', ');
+    b.lastChild.textContent = `${rein} · ab ${fmt(z.ab)} m`;
+    b.title = `${dt(z.t)}: ${z.idx.length} frei, das nächste ${fmt(z.ab)} m vom HUB – Klick zeigt sie im Plan`;
+    b.addEventListener('click', () => { leereSuche(); markiereAlles({ vorkommen: z.idx }); });
+    li.appendChild(b); liste.appendChild(li);
+  }
+  $('#vorkommen-leer').hidden = zeilen.length > 0;
+  kuerze(liste, $('#vorkommen-mehr'), 'vorkommen', 6, ['weiterer Rohstoff', 'weitere Rohstoffe']);
+}
+
 /* ---------------------------------------------------------------- Lager (Kisten, jede Minute) */
 const KISTE = { 'Industrial Storage Container': [6, 4], 'Storage Container': [5, 2.5] };
 function zeichneLager() {
@@ -434,18 +528,9 @@ function zeichneLager() {
   }
   kuerze(liste, $('#lager-mehr'), 'lager', 8, ['weiterer Gegenstand', 'weitere Gegenstände']);
 }
-function markiereKisten(idx) {
-  markierteKisten = idx;
-  if (idx.length && markiert.length) markiere([]);
-  schichten.lager?.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('markiert', idx.includes(i)));
-  if (!idx.length) return;
-  const ks = idx.map((i) => lager.kisten[i]);
-  if (!$('[data-ebene=lager]').checked) { $('[data-ebene=lager]').checked = true; schichten.lager.classList.remove('aus'); }
-  const xs = ks.map((k) => k.x), ys = ks.map((k) => k.y);
-  passe(Math.min(...xs) - 40, Math.min(...ys) - 40, Math.max(...xs) + 40, Math.max(...ys) + 40);
-}
+const markiereKisten = (idx) => markiereAlles({ kisten: idx });
 async function ladeLager() {
-  try { lager = await lade('lager.json'); zeichneLager(); } catch { /* nächster Versuch in einer Minute */ }
+  try { lager = await lade('lager.json'); zeichneLager(); fuelleVorschlaege(); } catch { /* nächster Versuch in einer Minute */ }
 }
 
 async function ladeZuege() {

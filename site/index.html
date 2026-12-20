@@ -19,7 +19,10 @@
       <button type="button" data-zoom="1" aria-label="Hineinzoomen">+</button>
       <button type="button" data-zoom="-1" aria-label="Herauszoomen">−</button>
       <button type="button" data-ganz>Ganze Fabrik</button>
+      <input type="search" id="suche" list="such-vorschlaege" placeholder="Suchen …" aria-label="Gegenstand, Maschine oder Rohstoff im Plan suchen" autocomplete="off" enterkeyhint="search">
+      <datalist id="such-vorschlaege"></datalist>
     </div>
+    <p id="such-ergebnis" class="such-ergebnis nur-karte" role="status" hidden></p>
     <details class="ebenen nur-karte" id="ebenen" open>
       <summary>Ebenen</summary>
       <label><input type="checkbox" data-ebene="baender" checked><i class="k k-band"></i>Bänder</label>
@@ -75,6 +78,13 @@
       </div>
       <ul id="steht-liste" class="liste"></ul>
       <button type="button" class="mehr" id="steht-mehr" hidden></button>
+    </section>
+
+    <section class="block" aria-labelledby="h-vorkommen">
+      <h2 id="h-vorkommen">Freie Vorkommen <small class="einheit">rund um die Fabrik</small></h2>
+      <ul id="vorkommen-liste" class="liste"></ul>
+      <p id="vorkommen-leer" class="hinweis" hidden>Alle Vorkommen rund um die Fabrik werden schon abgebaut.</p>
+      <button type="button" class="mehr" id="vorkommen-mehr" hidden></button>
     </section>
 
     <footer class="fuss" id="fuss"></footer>
