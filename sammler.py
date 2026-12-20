@@ -413,20 +413,32 @@ def build_trains():
     write("zuege.json", {"stand": int(time.time()), "zuege": zuege, "spieler": spieler})
 
 
+ISC_PLAETZE = 48  # ein Industrial Storage Container: 48 Plätze – die Einheit, in der das Lager gezählt wird
+
+
 def build_lager():
-    kisten, summe, wo = [], {}, {}
+    kisten, summe, wo, stapel = [], {}, {}, {}
     for i, k in enumerate(frm("getStorageInv")):
         inv = {}
         for s in k.get("Inventory", []):
             inv[s["Name"]] = inv.get(s["Name"], 0) + s["Amount"]
+            if s.get("MaxAmount"):
+                stapel[s["Name"]] = s["MaxAmount"]
         for n, a in inv.items():
             summe[n] = summe.get(n, 0) + a
             wo.setdefault(n, []).append(len(kisten))
         kisten.append({"n": k.get("Name", "?"), "x": m(k["location"]["x"]), "y": m(k["location"]["y"]),
                        "rot": round(k["location"].get("rotation", 0)), "slots": k.get("Slots", 0),
                        "belegt": k.get("SlotsUsed", 0), "inv": sorted(inv.items(), key=lambda t: -t[1])})
+    isc = lambda n, a: round(a / stapel[n] / ISC_PLAETZE, 3) if stapel.get(n) else None
+    belegt = sum(k["belegt"] for k in kisten)
+    plaetze = sum(k["slots"] for k in kisten)
     write("lager.json", {"stand": int(time.time()), "kisten": kisten,
-                         "summe": [[n, a, wo[n]] for n, a in sorted(summe.items(), key=lambda t: -t[1])]})
+                         "isc": {"plaetze": ISC_PLAETZE, "belegt": round(belegt / ISC_PLAETZE, 2),
+                                 "gesamt": round(plaetze / ISC_PLAETZE, 2)},
+                         # [Name, Menge, Kisten, Menge in Industrial Storage Containern] – größter Platzbedarf zuerst
+                         "summe": sorted(([n, a, wo[n], isc(n, a)] for n, a in summe.items()),
+                                         key=lambda t: -(t[3] if t[3] is not None else t[1] / 1e6))})
     uebersetze(set(summe) | {k["n"] for k in kisten})
 
 

@@ -138,6 +138,8 @@ button, input { font: inherit; color: inherit; }
 .maschine.steht { fill: var(--grund); stroke: var(--krit); }
 .maschine.frei { fill: var(--grund); stroke: var(--leise); }
 .maschine:hover, .maschine.markiert { stroke: var(--text); stroke-width: 3; }
+.liste small b { color: var(--text); font-weight: 600; }
+h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .kiste { fill: color-mix(in srgb, var(--leise) calc(var(--fuell, 0) * 70%), var(--grund)); stroke: var(--leise); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .kiste.leer { stroke-dasharray: 3 2; }
 .kiste:hover, .kiste.markiert { stroke: var(--ficsit); stroke-width: 3; }

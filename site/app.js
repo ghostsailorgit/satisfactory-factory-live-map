@@ -413,17 +413,22 @@ function zeichneLager() {
     r.style.setProperty('--fuell', k.slots ? k.belegt / k.slots : 0);
   });
 
-  const plaetze = lager.kisten.reduce((s, k) => s + k.slots, 0), belegt = lager.kisten.reduce((s, k) => s + k.belegt, 0);
-  $('#lager-summe').textContent = `${lager.kisten.length} Kisten, ${fmt(belegt)} von ${fmt(plaetze)} Plätzen belegt (${fmt(plaetze ? (belegt / plaetze) * 100 : 0)} %)`;
+  // Gezählt wird in Industrial Storage Containern (48 Plätze): Menge ÷ Stapelgröße ÷ 48
+  const isc = lager.isc;
+  $('#lager-summe').textContent = `${fmt(isc.belegt, 1)} von ${fmt(isc.gesamt, 1)} Industrial Storage Containern belegt (${fmt(isc.gesamt ? (isc.belegt / isc.gesamt) * 100 : 0)}\u00a0%). Eine Einheit sind ${isc.plaetze} volle Plätze.`;
+  const inIsc = (v) => (v == null ? '–' : v < 0.05 ? 'unter 0,1' : fmt(v, 1));
   const liste = $('#lager-liste');
   liste.replaceChildren();
-  for (const [name, menge, wo] of lager.summe) {
+  for (const [name, menge, wo, alsIsc] of lager.summe) {
     const li = document.createElement('li'), b = document.createElement('button');
     b.type = 'button'; b.innerHTML = '<span></span><small></small>';
     b.firstChild.textContent = dt(name);
     const ico = iconImg(name);
     if (ico) b.firstChild.prepend(ico);
-    b.lastChild.textContent = `${fmt(menge)} · ${wo.length === 1 ? '1 Kiste' : `${wo.length} Kisten`}`;
+    b.lastChild.innerHTML = '<b></b> · <span></span>';
+    b.lastChild.firstChild.textContent = inIsc(alsIsc);
+    b.lastChild.lastChild.textContent = `${fmt(menge)} Stück`;
+    b.title = `${dt(name)}: ${fmt(menge)} Stück, liegt in ${wo.length === 1 ? 'einem Behälter' : `${wo.length} Behältern`} – Klick zeigt sie im Plan`;
     b.addEventListener('click', () => markiereKisten(wo));
     li.appendChild(b); liste.appendChild(li);
   }

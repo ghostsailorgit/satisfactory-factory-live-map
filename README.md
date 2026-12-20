@@ -17,7 +17,7 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
 - **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
-- **Lager:** Was in den Kisten liegt, zusammengezählt über alle Kisten, und wie voll sie sind. Ein Klick auf einen Gegenstand zeigt im Plan, in welchen Kisten er liegt. Fährt man über eine Kiste, sieht man ihren Inhalt.
+- **Lager:** Was in den Kisten liegt, zusammengezählt und gemessen in Industrial Storage Containern (48 volle Plätze). So sieht man, wie viel Platz jeder Gegenstand braucht und wie voll das Lager ist. Ein Klick auf einen Gegenstand zeigt im Plan, in welchen Kisten er liegt. Fährt man über eine Kiste, sieht man ihren Inhalt.
 - **Deutsche Namen:** Gegenstände, Maschinen und Rohstoffe heißen wie in der deutschen Spielfassung (siehe [Namen](#namen)).
 - **Spieler:** Wer online ist, steht live mit Blickrichtung auf der Karte. Wer offline ist, erscheint blass dort, wo er sich ausgeloggt hat.
 
