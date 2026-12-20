@@ -40,21 +40,29 @@ Danach ist die Seite unter `http://<host>:8095` erreichbar.
 
 Hängt Prometheus in einem anderen Compose-Netz, kopierst du `compose.override.example.yml` nach `compose.override.yml`, passt den Netznamen an und setzt `PROM_URL=http://prometheus:9090`.
 
-## Icons (optional)
+## Icons
 
-Die Seite funktioniert auch ohne Icons. Liegen Bilder im Ordner `site/icons/`, zeigt sie die Seite an vier Stellen:
+Die Seite zeigt Icons an vier Stellen:
 - in den Listen
 - im Tooltip
 - in den Produktionsketten
 - auf der Karte, sobald man hineinzoomt
 
-Die Spielgrafiken gehören Coffee Stain Studios, deshalb sind sie **nicht im Repo**. Jeder liest sie selbst ein:
+Die Icons lädt der Sammler **automatisch** aus der öffentlichen Icon-Sammlung von [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools). Er holt dabei nur die Bilder, die in deiner Fabrik vorkommen, und nur einmal. Danach liegen sie im Ordner `icon-cache/` und überstehen Neustarts. Kommt ein neues Produkt hinzu, lädt er dessen Icon beim nächsten Geometrie-Abruf nach. Der Browser selbst lädt nichts von außen.
+
+Die Spielgrafiken gehören Coffee Stain Studios, deshalb sind sie **nicht in diesem Repo**.
+
+| Einstellung | Bedeutung |
+|---|---|
+| `ICON_SOURCE` | Quelle im Format `besitzer/repo@zweig:pfad`. Standard: `greeny/SatisfactoryTools@master:www/assets/images/items`. `off` schaltet das automatische Laden ab, dann zeigt die Seite einfach keine Icons. |
+
+Eigene Bilder gehen vor. Mit `icons-einlesen.py` übernimmst du Bilder aus einem beliebigen Ordner nach `site/icons/`:
 
 ```bash
-python3 icons-einlesen.py /pfad/zu/bildern     # z. B. aus der eigenen Installation mit FModel exportiert
+python3 icons-einlesen.py /pfad/zu/bildern
 ```
 
-Das Skript ordnet die Bilder über den Dateinamen zu. Es versteht sowohl Anzeigenamen als auch die internen Klassennamen des Spiels, etwa `Iron Plate.png`, `IconDesc_IronPlates_256.png`, `Desc_IronPlate_C.png` oder `desc-ironplate-c_64.png`. Die letzte Schreibweise nutzen viele Satisfactory-Projekte für ihre Icon-Sammlungen. Am Ende meldet das Skript, welche Bilder noch fehlen.
+Das Skript ordnet die Bilder über den Dateinamen zu. Es versteht sowohl Anzeigenamen als auch die internen Klassennamen des Spiels, etwa `Iron Plate.png`, `IconDesc_IronPlates_256.png`, `Desc_IronPlate_C.png` oder `desc-ironplate-c_64.png`. Am Ende meldet es, welche Bilder noch fehlen.
 
 ## Wie oft der Spielserver gefragt wird
 

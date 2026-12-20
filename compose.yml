@@ -16,9 +16,11 @@ services:
       GEO_INTERVAL: ${GEO_INTERVAL:-1800}
       LIVE_INTERVAL: ${LIVE_INTERVAL:-30}
       TRAIN_INTERVAL: ${TRAIN_INTERVAL:-10}
+      ICON_SOURCE: ${ICON_SOURCE:-greeny/SatisfactoryTools@master:www/assets/images/items}
     volumes:
       - ./sammler.py:/srv/sammler.py:ro
       - ./site:/srv/site:ro
+      - ./icon-cache:/icons   # automatisch geladene Icons, bleiben über Neustarts erhalten
     tmpfs:
       - /data:uid=1000,gid=1000,size=32m
     ports:

@@ -19,13 +19,8 @@ WERKPLAN = (sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8095").rstri
 ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site", "icons")
 
 
-def schluessel(name):
-    """Vergleichsform: Präfixe/Suffixe aus Spieldateien weg, nur Kleinbuchstaben und Ziffern, ohne End-s."""
-    n = os.path.splitext(name)[0]
-    n = re.sub(r"^(IconDesc|Icon|Desc|BP|Build)[-_]", "", n, flags=re.I)
-    n = re.sub(r"([-_](\d+|C|new))+$", "", n, flags=re.I)
-    n = re.sub(r"[^a-z0-9]", "", n.lower())
-    return n[:-1] if n.endswith("s") and len(n) > 3 else n
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sammler import schluessel  # dieselbe Zuordnung wie beim automatischen Laden
 
 
 KLASSEN = {}

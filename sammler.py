@@ -7,10 +7,13 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
       * mit PROM_URL aus Prometheus (frmcompanion) – keine zusätzliche Last auf dem Spiel,
       * ohne PROM_URL direkt aus FRM (getPower, getProdStats, getFactory, getSessionInfo, getPlayer).
   - Züge und Spieler alle TRAIN_INTERVAL Sekunden aus FRM (getTrains, getPlayer – beide klein).
+  - Icons: nach jedem Geometrie-Abruf lädt der Sammler fehlende Icons aus der öffentlichen Sammlung von
+    SatisfactoryTools (ICON_SOURCE) in ICON_DIR und liefert sie selbst aus. Der Browser lädt nichts von außen.
+    Eigene Bilder in site/icons/ (icons-einlesen.py) haben Vorrang. ICON_SOURCE=off schaltet das ab.
 Ausgabe: geo.json, live.json, zuege.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
-import json, os, threading, time, urllib.parse, urllib.request
+import json, os, re, threading, time, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 FRM = os.environ.get("FRM_URL", "http://localhost:8080").rstrip("/")
@@ -18,6 +21,8 @@ PROM = os.environ.get("PROM_URL", "").rstrip("/")  # leer = alles direkt aus FRM
 DATA = os.environ.get("DATA_DIR", "/data")
 SITE = os.environ.get("SITE_DIR", "/srv/site")
 PORT = int(os.environ.get("PORT", "8080"))
+ICON_DIR = os.environ.get("ICON_DIR", "/icons")
+ICON_SOURCE = os.environ.get("ICON_SOURCE", "greeny/SatisfactoryTools@master:www/assets/images/items")
 GEO_INTERVAL = int(os.environ.get("GEO_INTERVAL", "1800"))
 LIVE_INTERVAL = int(os.environ.get("LIVE_INTERVAL", "30"))
 TRAIN_INTERVAL = int(os.environ.get("TRAIN_INTERVAL", "10"))  # getTrains ist klein
@@ -139,9 +144,75 @@ def build_geo():
         "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe, "klassen": {k: v for k, v in klassen.items() if v},
     })
     GEO.update(machines=machines, fuels=fuels)
+    try:
+        hole_icons({"machines": machines, "generators": generators, "extractors": extractors, "nodes": res,
+                    "klassen": {k: v for k, v in klassen.items() if v}})
+    except Exception as e:  # ohne Icons geht es auch
+        print(f"Icons: {e}", flush=True)
 
 
 GEO = {}  # letzte Geometrie für die Flussberechnung
+
+
+def schluessel(name):
+    """Vergleichsform für Bild-Dateinamen und Namen aus dem Spiel: Präfixe/Suffixe der Spieldateien weg,
+    nur Kleinbuchstaben und Ziffern, ohne End-s. „Iron Plate“, „Desc_IronPlate_C“ und
+    „desc-ironplate-c_64.png“ ergeben alle „ironplate“."""
+    n = os.path.splitext(name)[0] if name.lower().endswith((".png", ".webp")) else name
+    n = re.sub(r"^(IconDesc|Icon|Desc|BP|Build)[-_]", "", n, flags=re.I)
+    n = re.sub(r"([-_](\d+|C|new))+$", "", n, flags=re.I)
+    n = re.sub(r"[^a-z0-9]", "", n.lower())
+    return n[:-1] if n.endswith("s") and len(n) > 3 else n
+
+
+def icon_namen(geo):
+    n = set(geo.get("klassen", {}))
+    for mm in geo["machines"]:
+        n.add(mm["n"]); n.update(mm["out"]); n.update(mm["in"])
+    n.update(g["n"] for g in geo["generators"])
+    for e in geo["extractors"]:
+        n.update((e["n"], e["r"]))
+    n.update(x["t"] for x in geo["nodes"])
+    return sorted(x for x in n if x)
+
+
+ICON_FEHLT = set()  # im Wiki-Set nicht gefunden – nicht bei jedem Durchlauf neu suchen
+
+
+def hole_icons(geo):
+    """Fehlende Icons aus der Sammlung laden (je Bild einmal, danach aus dem Cache)."""
+    if ICON_SOURCE == "off":
+        return
+    repo, _, pfad = ICON_SOURCE.partition(":")
+    repo, _, zweig = repo.partition("@")
+    index_pfad = f"{ICON_DIR}/index.json"
+    index = json.load(open(index_pfad)) if os.path.exists(index_pfad) else {}
+    klassen = geo.get("klassen", {})
+    offen = [n for n in icon_namen(geo) if n not in index and n not in ICON_FEHLT]
+    if not offen:
+        return
+    baum = get(f"https://api.github.com/repos/{repo}/git/trees/{zweig or 'master'}?recursive=1")["tree"]
+    dateien = {}
+    for x in baum:
+        if x["path"].startswith(pfad + "/") and x["path"].endswith("_64.png"):
+            dateien.setdefault(schluessel(x["path"].rsplit("/", 1)[1]), x["path"])
+    neu = 0
+    for name in offen:
+        quelle = dateien.get(schluessel(name)) or dateien.get(schluessel(klassen.get(name, "")))
+        if not quelle:
+            ICON_FEHLT.add(name)
+            continue
+        datei = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") + ".png"
+        url = f"https://raw.githubusercontent.com/{repo}/{zweig or 'master'}/{urllib.parse.quote(quelle)}"
+        with urllib.request.urlopen(url, timeout=30) as r, open(f"{ICON_DIR}/{datei}", "wb") as f:
+            f.write(r.read())
+        index[name] = datei
+        neu += 1
+    tmp = f"{ICON_DIR}/.index.json"
+    with open(tmp, "w") as f:
+        json.dump(index, f, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, index_pfad)
+    print(f"Icons: {neu} neu geladen, {len(index)} im Cache, ohne Bild: {', '.join(sorted(ICON_FEHLT)) or '–'}", flush=True)
 
 
 def kette(eff, products):
@@ -271,7 +342,32 @@ class Handler(SimpleHTTPRequestHandler):
         p = urllib.parse.urlparse(path).path
         if p in ("/geo.json", "/live.json", "/zuege.json"):
             return f"{DATA}{p}"
+        if p.startswith("/icons/") and p != "/icons/index.json":
+            eigen = super().translate_path(path)  # eigene Bilder in site/icons haben Vorrang
+            if os.path.exists(eigen):
+                return eigen
+            return os.path.join(ICON_DIR, os.path.basename(p))
         return super().translate_path(path)
+
+    def do_GET(self):
+        if urllib.parse.urlparse(self.path).path == "/icons/index.json":
+            return self.icon_index()
+        return super().do_GET()
+
+    def icon_index(self):
+        """Index aus dem Cache und den eigenen Bildern zusammenführen (eigene gewinnen)."""
+        index = {}
+        for pfad in (f"{ICON_DIR}/index.json", f"{SITE}/icons/index.json"):
+            try:
+                index.update(json.load(open(pfad)))
+            except (OSError, ValueError):
+                pass
+        body = json.dumps(index, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
