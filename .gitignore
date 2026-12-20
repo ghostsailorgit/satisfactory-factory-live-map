@@ -1,3 +1,4 @@
-.env
 compose.override.yml
+.env
 __pycache__/
+site/icons/

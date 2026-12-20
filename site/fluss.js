@@ -11,7 +11,7 @@ function el(name, attrs, parent) {
   return n;
 }
 
-export function zeichneFluss(svg, kette, produkte, breite, hoeheVerfuegbar = 600) {
+export function zeichneFluss(svg, kette, produkte, iconUrl, breite, hoeheVerfuegbar = 600) {
   svg.replaceChildren();
   if (!kette.length) {
     el('text', { x: 24, y: 40, class: 'fluss-name' }, svg).textContent = 'Gerade fließt nichts – keine Maschine meldet Produktion.';
@@ -88,7 +88,10 @@ export function zeichneFluss(svg, kette, produkte, breite, hoeheVerfuegbar = 600
     const g = el('g', { class: 'fluss-knoten', tabindex: 0 }, gK);
     el('rect', { x: n.x, y: n.y, width: knotenB, height: n.h, fill: farbe(art(n)) }, g);
     const rechts = n.tiefe === maxTiefe;
-    const tx = rechts ? n.x - 8 : n.x + knotenB + 8, anker = rechts ? 'end' : 'start';
+    const ico = iconUrl(n.name);
+    const versatz = ico ? 30 : 0; // Platz fürs Icon vor dem Namen
+    const tx = rechts ? n.x - 8 - versatz : n.x + knotenB + 8 + versatz, anker = rechts ? 'end' : 'start';
+    if (ico) el('image', { href: ico, x: rechts ? n.x - 34 : n.x + knotenB + 6, y: n.y + n.h / 2 - 13, width: 26, height: 26 }, g);
     const ty = n.y + n.h / 2;
     el('text', { x: tx, y: ty - 2, 'text-anchor': anker, class: 'fluss-name' }, g).textContent = n.name;
     el('text', { x: tx, y: ty + 15, 'text-anchor': anker, class: 'fluss-menge' }, g).textContent = `${fmt(n.wert)} / min`;

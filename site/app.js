@@ -17,7 +17,18 @@ const FLAECHE = {
 const ROH = new Set(['Iron Ore', 'Copper Ore', 'Limestone', 'Coal', 'Water', 'Crude Oil', 'Caterium Ore', 'Raw Quartz',
   'Sulfur', 'Bauxite', 'Uranium', 'Nitrogen Gas', 'SAM', 'Leaves', 'Wood', 'Mycelia', 'Biomass', 'Excited Photonic Matter']);
 
-let geo = null, live = null, vb = null, markiert = [], zuege = [], folgeZug = null;
+// Icons sind optional: liegen sie in icons/ (siehe icons-einlesen.py), erscheinen sie überall
+let icons = {};
+const iconUrl = (name) => (icons[name] ? `icons/${icons[name]}` : null);
+function iconImg(name, cls = 'ico') {
+  const u = iconUrl(name);
+  if (!u) return null;
+  const i = document.createElement('img');
+  i.src = u; i.alt = ''; i.className = cls; i.loading = 'lazy';
+  return i;
+}
+
+let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [], folgeZug = null;
 const schichten = {};
 
 function el(name, attrs = {}, parent) {
@@ -73,6 +84,11 @@ function zeichne() {
     const [w, h] = FLAECHE[m.n] || [8, 8];
     el('rect', { x: m.x - w / 2, y: m.y - h / 2, width: w, height: h, rx: 1, transform: `rotate(${m.rot} ${m.x} ${m.y})`, class: 'maschine frei', 'data-i': i }, schichten.maschinen);
   });
+  schichten.icons = el('g', { class: 'karte-icons' }, schichten.maschinen);
+  for (const m of geo.machines) {
+    const u = iconUrl(m.out[0] || m.n);
+    if (u) el('image', { href: u, x: m.x - 3, y: m.y - 3, width: 6, height: 6 }, schichten.icons);
+  }
   for (const g of geo.generators) {
     const c = el('circle', { cx: g.x, cy: g.y, r: g.n.includes('Biomass') ? 3 : 6, class: 'kraftwerk' }, schichten.maschinen);
     c.dataset.tipp = `${g.n}|${fmt(g.cap)} MW`;
@@ -85,10 +101,12 @@ function zeichne() {
     el('circle', { cx: geo.hub.x, cy: geo.hub.y, r: 14, class: 'hub' }, schichten.maschinen);
     el('text', { x: geo.hub.x + 20, y: geo.hub.y + 5, class: 'hub-text' }, schichten.maschinen).textContent = 'HUB';
   }
+  schichten.spieler = el('g', {}, svg);
   document.querySelectorAll('[data-ebene]').forEach((c) => schichten[c.dataset.ebene].classList.toggle('aus', !c.checked));
   schichten.maschinen.after(schichten.bahn);
   faerbe();
   zeichneZuege();
+  zeichneSpieler();
 }
 
 function zustandVon(m) {
@@ -110,6 +128,7 @@ function setze(v) {
   svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   const mProPx = v.w / svg.clientWidth;
   svg.style.setProperty('--mpx', mProPx); // Schrift und Zug-Symbol bleiben beim Zoomen gleich groß
+  svg.classList.toggle('nah', mProPx < 0.22); // Maschinen-Icons erst, wenn sie groß genug sind
   const ziel = mProPx * 110;
   const laenge = [5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((l) => l >= ziel * 0.6) || 2000;
   $('#massstab-strich').style.width = `${laenge / mProPx}px`;
@@ -169,7 +188,7 @@ window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fl
 
 /* ---------------------------------------------------------------- Ansicht: Lageplan oder Produktionsketten */
 let ansicht = 'karte';
-const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
+const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, iconUrl, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
 document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('click', () => {
   ansicht = b.dataset.ansicht;
   document.querySelectorAll('[data-ansicht]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
@@ -197,6 +216,8 @@ function tippZeigen(e) {
   } else { tipp.hidden = true; return; }
   tipp.innerHTML = `<b></b>${text}`;
   tipp.querySelector('b').textContent = titel;
+  const ico = t.dataset?.i != null ? iconImg(geo.machines[+t.dataset.i].out[0] || geo.machines[+t.dataset.i].n, 'ico gross') : null;
+  if (ico) tipp.querySelector('b').prepend(ico);
   const r = svg.getBoundingClientRect();
   const x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
   tipp.hidden = false;
@@ -273,6 +294,8 @@ function tafel() {
     b.type = 'button';
     b.innerHTML = '<span></span><small></small>';
     b.firstChild.textContent = rezept;
+    const ico = iconImg(geo.machines[idx[0]].out[0] || typ);
+    if (ico) b.firstChild.prepend(ico);
     b.lastChild.textContent = `${idx.length} × ${typ} steht · zeigen`;
     b.addEventListener('click', () => markiere(idx));
     li.appendChild(b); liste.appendChild(li);
@@ -291,6 +314,8 @@ function tafel() {
       <span class="bar"><span style="width:${Math.min(100, ((p.prod || 0) / Math.max(p.cap || 0, 1)) * 100)}%"></span></span>
       <span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? `${fmt(-netto, 1)} pro Minute zu wenig` : netto > 1 ? `${fmt(netto, 1)} übrig` : 'wird ganz verbraucht'} · möglich ${fmt(p.cap, 0)}</span>`;
     li.querySelector('.name').textContent = name;
+    const ico = iconImg(name);
+    if (ico) li.querySelector('.name').prepend(ico);
     ol.appendChild(li);
   }
   kuerze(ol, $('#prod-mehr'), 'prod', 8, ['weiteres Produkt', 'weitere Produkte']);
@@ -338,7 +363,32 @@ function zeichneZuege() {
     li.appendChild(b); liste.appendChild(li);
   }
 }
-async function ladeZuege() { try { zuege = (await lade('zuege.json')).zuege; zeichneZuege(); } catch { /* nächster Versuch in 10 s */ } }
+function zeichneSpieler() {
+  if (!schichten.spieler) return;
+  const da = new Map([...schichten.spieler.children].map((g) => [g.dataset.id, g]));
+  for (const s of spieler) {
+    let g = da.get(s.n);
+    if (!g) {
+      g = el('g', { class: 'spieler' }, schichten.spieler);
+      g.dataset.id = s.n;
+      el('path', { d: 'M9 -4L15 0L9 4Z' }, g); // Blickrichtung
+      el('circle', { cx: 0, cy: 0 }, g);
+      el('text', { x: 0, y: 0, dy: '1.6em', 'text-anchor': 'middle', class: 'spieler-name' }, g);
+      g.style.transition = 'none'; requestAnimationFrame(() => { g.style.transition = ''; });
+    }
+    da.delete(s.n);
+    g.classList.toggle('offline', !s.online);
+    g.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.rot}deg)`;
+    const t = g.querySelector('text');
+    t.textContent = s.online ? s.n : `${s.n} (offline)`;
+    t.style.transform = `rotate(${-s.rot}deg)`;
+    g.dataset.tipp = `${s.n}|${s.tot ? 'tot' : s.online ? 'online' : 'offline – zuletzt hier'}`;
+  }
+  for (const g of da.values()) g.remove();
+}
+async function ladeZuege() {
+  try { const d = await lade('zuege.json'); zuege = d.zuege; spieler = d.spieler || []; zeichneZuege(); zeichneSpieler(); } catch { /* nächster Versuch in 10 s */ }
+}
 
 /* ---------------------------------------------------------------- Laden */
 async function lade(name) { const r = await fetch(name, { cache: 'no-store' }); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.json(); }
@@ -356,6 +406,7 @@ async function aktualisiere(mitKarte) {
   }
 }
 if (matchMedia('(max-width: 860px)').matches) $('#ebenen').open = false;
+try { icons = await lade('icons/index.json'); } catch { icons = {}; }
 await aktualisiere(true);
 setInterval(() => aktualisiere(false), 30_000);
 ladeZuege();

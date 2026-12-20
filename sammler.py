@@ -6,7 +6,7 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
   - Laufende Werte (Strom, Produktion, Auslastung, Spieler):
       * mit PROM_URL aus Prometheus (frmcompanion) – keine zusätzliche Last auf dem Spiel,
       * ohne PROM_URL direkt aus FRM (getPower, getProdStats, getFactory, getSessionInfo, getPlayer).
-  - Züge alle TRAIN_INTERVAL Sekunden aus FRM (getTrains ist klein).
+  - Züge und Spieler alle TRAIN_INTERVAL Sekunden aus FRM (getTrains, getPlayer – beide klein).
 Ausgabe: geo.json, live.json, zuege.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
@@ -235,7 +235,9 @@ def build_trains():
             "ziel": t.get("TrainStation", ""), "status": t.get("Status", ""), "entgleist": bool(t.get("Derailed")),
             "last": round(t.get("PayloadMass", 0) or 0), "lastMax": round(t.get("MaxPayloadMass", 0) or 0),
         })
-    write("zuege.json", {"stand": int(time.time()), "zuege": zuege})
+    spieler = [{"n": p.get("Name", "?"), "x": m(p["location"]["x"]), "y": m(p["location"]["y"]), "rot": round(p["location"].get("rotation", 0)),
+                "online": bool(p.get("Online")), "tot": bool(p.get("Dead"))} for p in frm("getPlayer") if p.get("location")]
+    write("zuege.json", {"stand": int(time.time()), "zuege": zuege, "spieler": spieler})
 
 
 def loop(fn, interval, name):

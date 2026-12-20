@@ -17,6 +17,7 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
 - **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
+- **Spieler:** Wer online ist, steht live mit Blickrichtung auf der Karte. Wer offline ist, erscheint blass dort, wo er sich ausgeloggt hat.
 
 | Produktionsketten | Handy |
 |---|---|
@@ -39,6 +40,22 @@ Danach ist die Seite unter `http://<host>:8095` erreichbar.
 
 Hängt Prometheus in einem anderen Compose-Netz, kopierst du `compose.override.example.yml` nach `compose.override.yml`, passt den Netznamen an und setzt `PROM_URL=http://prometheus:9090`.
 
+## Icons (optional)
+
+Die Seite funktioniert auch ohne Icons. Liegen Bilder im Ordner `site/icons/`, zeigt sie die Seite an vier Stellen:
+- in den Listen
+- im Tooltip
+- in den Produktionsketten
+- auf der Karte, sobald man hineinzoomt
+
+Die Spielgrafiken gehören Coffee Stain Studios, deshalb sind sie **nicht im Repo**. Jeder liest sie selbst ein:
+
+```bash
+python3 icons-einlesen.py /pfad/zu/bildern     # z. B. aus der eigenen Installation mit FModel exportiert
+```
+
+Das Skript ordnet die Bilder über den Dateinamen zu. Es erkennt Schreibweisen wie `Iron Plate.png`, `iron-plate.png`, `IconDesc_IronPlates_256.png` oder `Desc_IronPlate_C.png`. Am Ende meldet es, welche Bilder noch fehlen.
+
 ## Wie oft der Spielserver gefragt wird
 
 FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
@@ -47,7 +64,7 @@ FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
 |---|---|---|
 | Geometrie | getFactory, getGenerators, getExtractor, getBelts, getCables, getTrainRails, getTrainStation, getResourceNode, getHUBTerminal | `GEO_INTERVAL`, Standard 30 min |
 | Laufende Werte | aus Prometheus, oder ohne `PROM_URL` getPower, getProdStats, getFactory, getExtractor, getSessionInfo, getPlayer | `LIVE_INTERVAL`, Standard 30 s |
-| Züge | getTrains | `TRAIN_INTERVAL`, Standard 10 s |
+| Züge und Spieler | getTrains, getPlayer | `TRAIN_INTERVAL`, Standard 10 s |
 
 Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json` und `zuege.json` mit wenigen KB.
 
