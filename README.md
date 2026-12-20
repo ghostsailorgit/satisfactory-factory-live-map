@@ -60,6 +60,10 @@ Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten
 - Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
 - Die Gegenstände tragen die englischen Namen, wie FRM sie liefert.
 
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE). Die Schrift Barlow steht unter der SIL Open Font License (`site/fonts/OFL.txt`).
+
 ## Rechtliches
 
 Satisfactory ist eine Marke von Coffee Stain Studios. Dieses Projekt ist ein Fan-Werkzeug, steht in keiner Verbindung zu Coffee Stain und enthält keine Grafiken aus dem Spiel.
