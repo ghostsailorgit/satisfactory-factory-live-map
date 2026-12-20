@@ -95,19 +95,22 @@ function zeichne() {
     const [w, h] = FLAECHE[m.n] || [8, 8];
     el('rect', { x: m.x - w / 2, y: m.y - h / 2, width: w, height: h, rx: 1, transform: `rotate(${m.rot} ${m.x} ${m.y})`, class: 'maschine frei', 'data-i': i }, schichten.maschinen);
   });
-  schichten.icons = el('g', { class: 'karte-icons' }, schichten.maschinen);
-  for (const m of geo.machines) {
-    const u = iconUrl(m.out[0] || m.n);
-    if (u) el('image', { href: u, x: m.x - 3, y: m.y - 3, width: 6, height: 6 }, schichten.icons);
-  }
   for (const g of geo.generators) {
     const c = el('circle', { cx: g.x, cy: g.y, r: g.n.includes('Biomass') ? 3 : 6, class: 'kraftwerk' }, schichten.maschinen);
     c.dataset.tipp = `${dt(g.n)}|${fmt(g.cap)} MW`;
+    c.dataset.ico = g.n;
   }
   for (const e of geo.extractors) {
     const p = el('path', { d: `M${e.x} ${e.y - 6}L${e.x + 5.5} ${e.y + 4}L${e.x - 5.5} ${e.y + 4}Z`, class: 'foerderer' }, schichten.maschinen);
     p.dataset.tipp = `${dt(e.n)}|${dt(e.r)}, bis ${fmt(e.max)} pro Minute`;
+    p.dataset.ico = e.r;
   }
+  // Icons über allem: Maschinen zeigen ihr Produkt, Kraftwerke sich selbst, Förderer ihren Rohstoff
+  schichten.icons = el('g', { class: 'karte-icons' }, schichten.maschinen);
+  const icon = (name, x, y, g = 6) => { const u = iconUrl(name); if (u) el('image', { href: u, x: x - g / 2, y: y - g / 2, width: g, height: g }, schichten.icons); };
+  for (const m of geo.machines) icon(m.out[0] || m.n, m.x, m.y);
+  for (const g of geo.generators) icon(g.n, g.x, g.y, g.n.includes('Biomass') ? 5 : 8);
+  for (const e of geo.extractors) icon(e.r, e.x, e.y + 1, 5);
   if (geo.hub) {
     el('circle', { cx: geo.hub.x, cy: geo.hub.y, r: 14, class: 'hub' }, schichten.maschinen);
     el('text', { x: geo.hub.x + 20, y: geo.hub.y + 5, class: 'hub-text' }, schichten.maschinen).textContent = 'HUB';
@@ -288,7 +291,8 @@ function tippZeigen(e) {
   } else { tipp.hidden = true; return; }
   tipp.innerHTML = `<b></b>${text}`;
   tipp.querySelector('b').textContent = titel;
-  const ico = t.dataset?.i != null ? iconImg(geo.machines[+t.dataset.i].out[0] || geo.machines[+t.dataset.i].n, 'ico gross') : null;
+  const quelle = t.closest?.('[data-ico]')?.dataset.ico;
+  const ico = t.dataset?.i != null ? iconImg(geo.machines[+t.dataset.i].out[0] || geo.machines[+t.dataset.i].n, 'ico gross') : quelle ? iconImg(quelle, 'ico gross') : null;
   if (ico) tipp.querySelector('b').prepend(ico);
   const r = svg.getBoundingClientRect();
   const x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
@@ -299,16 +303,16 @@ function tippZeigen(e) {
 
 /* ---------------------------------------------------------------- Tafel */
 // Hebt Maschinen, Kisten und Vorkommen hervor und zoomt so, dass alle zu sehen sind
-function markiereAlles({ maschinen = [], kisten = [], vorkommen = [] } = {}, zoomen = true) {
+function markiereAlles({ maschinen = [], kisten = [], vorkommen = [], anlagen = [] } = {}, zoomen = true) {
   markiert = maschinen; markierteKisten = kisten; markierteVorkommen = vorkommen;
   faerbe();
   schichten.lager?.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('markiert', kisten.includes(i)));
   schichten.rohstoffe?.querySelectorAll('path').forEach((p, i) => p.classList.toggle('markiert', vorkommen.includes(i)));
-  for (const [ebene, liste] of [['lager', kisten], ['rohstoffe', vorkommen], ['maschinen', maschinen]]) {
+  for (const [ebene, liste] of [['lager', kisten], ['rohstoffe', vorkommen], ['maschinen', [...maschinen, ...anlagen]]]) {
     const c = $(`[data-ebene=${ebene}]`);
     if (liste.length && !c.checked) { c.checked = true; schichten[ebene].classList.remove('aus'); }
   }
-  const pkt = [...maschinen.map((i) => geo.machines[i]), ...kisten.map((i) => lager.kisten[i]), ...vorkommen.map((i) => geo.nodes[i])];
+  const pkt = [...maschinen.map((i) => geo.machines[i]), ...kisten.map((i) => lager.kisten[i]), ...vorkommen.map((i) => geo.nodes[i]), ...anlagen];
   zeichneMarken(pkt);
   if (!pkt.length || !zoomen) return;
   const xs = pkt.map((p) => p.x), ys = pkt.map((p) => p.y);
@@ -489,6 +493,7 @@ function alleNamen() {
   const n = new Set();
   for (const m of geo.machines) { n.add(m.n); m.out.forEach((o) => n.add(o)); m.in.forEach((i) => n.add(i)); }
   for (const x of geo.nodes) n.add(x.t);
+  for (const x of [...geo.generators, ...geo.extractors]) n.add(x.n);
   for (const [name] of lager?.summe || []) n.add(name);
   for (const k of lager?.kisten || []) n.add(k.n);
   n.delete('');
@@ -502,7 +507,9 @@ function treffer(name) {
   if (verbraucher) geo.machines.forEach((m, i) => { if (m.in.includes(name)) maschinen.push(i); });
   lager?.kisten.forEach((k, i) => { if (k.n === name || k.inv.some(([n]) => n === name)) kisten.push(i); });
   geo.nodes.forEach((x, i) => { if (x.t === name) vorkommen.push(i); });
-  return { maschinen, kisten, vorkommen, verbraucher: verbraucher && maschinen.length > 0 };
+  // Kraftwerke und Förderer markiert die Suche direkt (sie haben keine Nummer wie die Maschinen)
+  const kraftwerke = geo.generators.filter((g) => g.n === name), foerderer = geo.extractors.filter((e) => e.n === name);
+  return { maschinen, kisten, vorkommen, kraftwerke, foerderer, anlagen: [...kraftwerke, ...foerderer], verbraucher: verbraucher && maschinen.length > 0 };
 }
 const anzahl = (n, eins, viele) => `${fmt(n)} ${n === 1 ? eins : viele}`;
 function suche(zoomen, markieren = zoomen) {
@@ -512,12 +519,14 @@ function suche(zoomen, markieren = zoomen) {
   const formen = (n) => [dt(n), dtm(n), n].map((x) => x.toLowerCase()); // Einzahl, Mehrzahl, Spielname
   const genau = namen.filter((n) => formen(n).includes(q));
   const gefunden = genau.length ? genau : namen.filter((n) => formen(n).some((f) => f.includes(q)));
-  const t = { maschinen: [], kisten: [], vorkommen: [] };
+  const t = { maschinen: [], kisten: [], vorkommen: [], kraftwerke: [], foerderer: [], anlagen: [] };
   let nurVerbraucher = gefunden.length > 0;
   for (const n of gefunden) { const x = treffer(n); for (const k in t) t[k].push(...x[k]); if (!x.verbraucher) nurVerbraucher = false; }
   for (const k in t) t[k] = [...new Set(t[k])];
   const teile = [];
   if (t.maschinen.length) teile.push(anzahl(t.maschinen.length, 'Maschine', 'Maschinen') + (nurVerbraucher ? (t.maschinen.length === 1 ? ' verbraucht es, keine stellt es her' : ' verbrauchen es, keine stellt es her') : ''));
+  if (t.kraftwerke.length) teile.push(anzahl(t.kraftwerke.length, 'Kraftwerk', 'Kraftwerke'));
+  if (t.foerderer.length) teile.push(anzahl(t.foerderer.length, 'Förderanlage', 'Förderanlagen'));
   if (t.kisten.length) teile.push(anzahl(t.kisten.length, 'Behälter', 'Behälter'));
   if (t.vorkommen.length) teile.push(anzahl(t.vorkommen.length, 'Vorkommen', 'Vorkommen'));
   aus.hidden = false;
