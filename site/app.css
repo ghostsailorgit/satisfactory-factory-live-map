@@ -242,8 +242,33 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 /* Tafel */
 .kopf h1 { margin: 0; font-size: 34px; font-weight: 700; line-height: 1.05; }
 .zustand { margin: 6px 0 0; color: var(--leise); }
-.zustand b { color: var(--text); font-weight: 500; }
+.zustand b { color: var(--text); font-weight: 600; }
+.zustand b.laeuft { color: var(--gut); }
+
+/* Reiter: ein Bereich zur Zeit, die Leiste bleibt beim Scrollen oben */
+.reiter { position: sticky; top: -22px; z-index: 2; display: flex; margin: 18px -22px 0; padding: 0 14px; background: var(--flaeche);
+  border-bottom: 1px solid var(--linie); overflow-x: auto; scrollbar-width: none; }
+.reiter::-webkit-scrollbar { display: none; }
+.reiter button { flex: 1 0 auto; padding: 13px 8px 10px; margin-bottom: -1px; background: none; border: 0; border-bottom: 3px solid transparent;
+  color: var(--leise); font: 600 17px "Barlow Condensed", Barlow, sans-serif; cursor: pointer; }
+.reiter button:hover { color: var(--text); }
+.reiter button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--ficsit); }
+.reiter button:focus-visible { outline: 2px solid var(--ficsit); outline-offset: -3px; }
+.panel > .block:first-child { margin-top: 0; border-top: 0; }
+
+/* Zu tun: Arbeitszettel, die Farbe am Rand sagt, wie dringend */
+.tun { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tun button { display: grid; gap: 3px; width: 100%; padding: 9px 10px 10px 12px; text-align: left; color: var(--text); cursor: pointer;
+  background: var(--grund); border: 0; border-left: 3px solid var(--leise); border-radius: 0 4px 4px 0; }
+.tun button.tun-krit { border-left-color: var(--krit); }
+.tun button.tun-warn { border-left-color: var(--warn); }
+.tun button.tun-ziel { border-left-color: var(--ficsit); }
+.tun button:hover .tun-titel { color: var(--ficsit); }
+.tun button:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 1px; }
+.tun-titel { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.tun-text { font-size: 13px; line-height: 1.4; color: var(--leise); }
 .block { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--linie); }
+.panel { padding-top: 18px; }
 .block h2 { margin: 0 0 10px; font-size: 20px; font-weight: 600; }
 .gross { margin: 0; font-size: 22px; color: var(--leise); }
 .gross b { font-size: 34px; font-weight: 600; color: var(--text); }
@@ -263,7 +288,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 .ziel-kopf small { color: var(--leise); white-space: nowrap; font-weight: 400; }
 .ziel-kopf small.gut { color: var(--gut); }
 .meilensteine .engpass-detail { margin-top: 3px; }
-.unterkopf { margin: 18px 0 0; font-size: 15px; font-weight: 600; color: var(--leise); }
 .meilensteine { margin-top: 2px; }
 .meilensteine .vorrang, .meilensteine .fehlt { color: var(--text); }
 button.wort { all: unset; color: var(--text); cursor: pointer; text-decoration: underline; text-decoration-color: var(--linie); text-underline-offset: 3px; }
@@ -276,20 +300,27 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
 .zaehler span { display: flex; align-items: center; gap: 6px; color: var(--leise); font-size: 14px; }
 .liste { list-style: none; margin: 12px 0 0; padding: 0; }
 .liste li + li { border-top: 1px solid var(--linie); }
-.liste button {
+.liste > li > button { /* nur die Zeilen selbst, nicht Wort-Knöpfe im Text darunter */
   display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 2px;
   background: none; border: 0; text-align: left; cursor: pointer;
 }
-.liste button:hover { color: var(--ficsit); }
-.liste small { color: var(--leise); white-space: nowrap; }
+.liste > li > button:hover { color: var(--ficsit); }
+.liste small { color: var(--leise); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Lager als Tabelle: Stück und ISC in festen Spalten */
+.spalten { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em 3.5em; gap: 10px; margin: 14px 2px 0; font-size: 13px; color: var(--leise); }
+.spalten span:not(:first-child) { text-align: right; }
+.lager { margin-top: 4px; }
+.lager > li > button small { display: grid; grid-template-columns: 6.5em 3.5em; gap: 10px; text-align: right; }
+.lager small b { font-weight: 600; }
 
 .prod { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
 .prod li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }
 .prod .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prod b { font-size: 19px; font-weight: 600; text-align: right; }
+.prod b { font-size: 19px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .prod .bar { grid-column: 1 / -1; height: 4px; margin-top: 3px; background: var(--linie); border-radius: 2px; overflow: hidden; }
 .prod .bar span { display: block; height: 100%; background: var(--ficsit); border-radius: 2px; }
-.prod .netto { grid-column: 1 / -1; font-size: 13px; color: var(--leise); }
+.prod .unter { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--leise); font-variant-numeric: tabular-nums; }
 .prod .netto.mangel { color: var(--warn); }
 .mehr { margin-top: 10px; padding: 6px 0; background: none; border: 0; color: var(--ficsit); cursor: pointer; font-weight: 500; }
 .mehr:hover { text-decoration: underline; }
@@ -298,7 +329,9 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
 @media (max-width: 860px) {
   .werk { grid-template-columns: 1fr; height: auto; }
   .plan { height: 62vh; min-height: 360px; }
-  .tafel { border-left: 0; border-top: 1px solid var(--linie); padding: 20px 16px 32px; }
+  .tafel { border-left: 0; border-top: 1px solid var(--linie); padding: 20px 16px 32px; overflow: visible; } /* die Seite scrollt, die Reiter kleben oben */
+  .reiter { top: 0; margin: 16px -16px 0; padding: 0 8px; }
+  .reiter button { padding: 13px 6px 10px; font-size: 16px; }
   .ebenen { font-size: 13px; }
   .plan-werkzeug { right: 14px; }
   #suche { width: auto; flex: 1; min-width: 0; font-size: 16px; } /* 16px: iOS zoomt sonst beim Tippen */

@@ -8,6 +8,9 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
 
 ## Was die Seite zeigt
 
+Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, **Produktion**, **Lager** und **Anlagen**. Der gewählte Reiter steht im Link, ein geteilter Link öffnet also denselben Bereich.
+
+- **Zu tun (Reiter Lage):** Das Dringendste aus allen Auswertungen, nach Wichtigkeit sortiert. Dazu gehören Kraftwerke ohne Brennstoff, Brennstoff, der nicht reicht, die größten Engpässe, stehende Maschinen und der nächste Meilenstein. Ein Klick zeigt die Stelle im Plan.
 - **Lageplan:** Bänder, Stromleitungen, Gleise und Maschinen, gezeichnet aus den Koordinaten im Spielstand. Es gibt kein Kartenbild aus dem Spiel, die Maschinen haben ihre echte Größe und Ausrichtung.
   - Ein Rahmen zeigt den Zustand jeder Maschine: läuft voll, gedrosselt oder steht.
   - Zoomen geht mit Mausrad oder zwei Fingern.

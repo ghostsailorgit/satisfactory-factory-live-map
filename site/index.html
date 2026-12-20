@@ -43,66 +43,93 @@
       <p id="zustand" class="zustand">Lade …</p>
     </header>
 
-    <section class="block" aria-labelledby="h-strom">
-      <h2 id="h-strom">Strom</h2>
-      <p class="gross"><b id="strom-verbrauch">–</b><span> von </span><b id="strom-kap">–</b><span> MW</span></p>
-      <div class="strom-balken" aria-hidden="true"><span id="strom-ist"></span><i id="strom-spitze"></i></div>
-      <p id="strom-hinweis" class="hinweis"></p>
-      <ul id="kraftwerk-liste" class="liste engpass ziel" aria-label="Kraftwerke"></ul>
-    </section>
+    <nav class="reiter" role="tablist" aria-label="Bereiche der Tafel">
+      <button type="button" role="tab" id="r-lage" aria-controls="p-lage" aria-selected="true" data-reiter="lage">Lage</button>
+      <button type="button" role="tab" id="r-ziele" aria-controls="p-ziele" aria-selected="false" tabindex="-1" data-reiter="ziele">Ziele</button>
+      <button type="button" role="tab" id="r-produktion" aria-controls="p-produktion" aria-selected="false" tabindex="-1" data-reiter="produktion">Produktion</button>
+      <button type="button" role="tab" id="r-lager" aria-controls="p-lager" aria-selected="false" tabindex="-1" data-reiter="lager">Lager</button>
+      <button type="button" role="tab" id="r-anlagen" aria-controls="p-anlagen" aria-selected="false" tabindex="-1" data-reiter="anlagen">Anlagen</button>
+    </nav>
 
-    <section class="block" aria-labelledby="h-ziele" id="ziele" hidden>
-      <h2 id="h-ziele">Nächste Ziele</h2>
-      <p id="aufzug-kopf" class="hinweis"></p>
-      <ul id="aufzug-liste" class="liste engpass ziel"></ul>
-      <h3 id="h-meilensteine" class="unterkopf">Offene Meilensteine</h3>
-      <ul id="meilenstein-liste" class="liste meilensteine" aria-labelledby="h-meilensteine"></ul>
-      <button type="button" class="mehr" id="meilenstein-mehr" hidden></button>
-    </section>
+    <div class="panel" id="p-lage" role="tabpanel" aria-labelledby="r-lage">
+      <section class="block" aria-labelledby="h-strom">
+        <h2 id="h-strom">Strom</h2>
+        <p class="gross"><b id="strom-verbrauch">–</b><span> von </span><b id="strom-kap">–</b><span> MW</span></p>
+        <div class="strom-balken" aria-hidden="true"><span id="strom-ist"></span><i id="strom-spitze"></i></div>
+        <p id="strom-hinweis" class="hinweis"></p>
+      </section>
+      <section class="block" aria-labelledby="h-tun">
+        <h2 id="h-tun">Zu tun</h2>
+        <ul id="tun-liste" class="tun"></ul>
+        <p id="tun-leer" class="hinweis" hidden>Nichts Dringendes: Der Strom reicht, es gibt keinen Engpass und keine Maschine steht.</p>
+      </section>
+    </div>
 
-    <section class="block" aria-labelledby="h-engpass">
-      <h2 id="h-engpass">Engpässe <small class="einheit">wenn alle Maschinen voll laufen</small></h2>
-      <ul id="engpass-liste" class="liste engpass"></ul>
-      <p id="engpass-leer" class="hinweis" hidden>Laufen alle Maschinen voll, reicht jeder Gegenstand für alle, die ihn brauchen.</p>
-      <button type="button" class="mehr" id="engpass-mehr" hidden></button>
-    </section>
+    <div class="panel" id="p-ziele" role="tabpanel" aria-labelledby="r-ziele" hidden>
+      <section class="block" aria-labelledby="h-aufzug" id="ziele">
+        <h2 id="h-aufzug">Weltraumlift</h2>
+        <p id="aufzug-kopf" class="hinweis"></p>
+        <ul id="aufzug-liste" class="liste engpass ziel"></ul>
+      </section>
+      <section class="block" aria-labelledby="h-meilensteine">
+        <h2 id="h-meilensteine">Offene Meilensteine</h2>
+        <ul id="meilenstein-liste" class="liste meilensteine"></ul>
+        <p id="meilenstein-leer" class="hinweis" hidden>Alle freigeschalteten Meilensteine sind gekauft.</p>
+        <button type="button" class="mehr" id="meilenstein-mehr" hidden></button>
+      </section>
+    </div>
 
-    <section class="block" aria-labelledby="h-prod">
-      <h2 id="h-prod">Produktion pro Minute</h2>
-      <ol id="prod-liste" class="prod"></ol>
-      <button type="button" class="mehr" id="prod-mehr" hidden></button>
-    </section>
+    <div class="panel" id="p-produktion" role="tabpanel" aria-labelledby="r-produktion" hidden>
+      <section class="block" aria-labelledby="h-engpass">
+        <h2 id="h-engpass">Engpässe <small class="einheit">wenn alle Maschinen voll laufen</small></h2>
+        <ul id="engpass-liste" class="liste engpass"></ul>
+        <p id="engpass-leer" class="hinweis" hidden>Laufen alle Maschinen voll, reicht jeder Gegenstand für alle, die ihn brauchen.</p>
+        <button type="button" class="mehr" id="engpass-mehr" hidden></button>
+      </section>
+      <section class="block" aria-labelledby="h-prod">
+        <h2 id="h-prod">Produktion <small class="einheit">pro Minute</small></h2>
+        <ol id="prod-liste" class="prod"></ol>
+        <button type="button" class="mehr" id="prod-mehr" hidden></button>
+      </section>
+    </div>
 
-    <section class="block" aria-labelledby="h-lager">
-      <h2 id="h-lager">Lager <small class="einheit">in Industrial Storage Containern</small></h2>
-      <p id="lager-summe" class="hinweis">–</p>
-      <ul id="lager-liste" class="liste"></ul>
-      <button type="button" class="mehr" id="lager-mehr" hidden></button>
-    </section>
+    <div class="panel" id="p-lager" role="tabpanel" aria-labelledby="r-lager" hidden>
+      <section class="block" aria-labelledby="h-lager">
+        <h2 id="h-lager">Lager <small class="einheit">in Industrial Storage Containern (ISC)</small></h2>
+        <p id="lager-summe" class="hinweis">–</p>
+        <p class="spalten" aria-hidden="true"><span>Gegenstand</span><span>Stück</span><span>ISC</span></p>
+        <ul id="lager-liste" class="liste lager"></ul>
+        <button type="button" class="mehr" id="lager-mehr" hidden></button>
+      </section>
+    </div>
 
-    <section class="block" aria-labelledby="h-zuege">
-      <h2 id="h-zuege">Züge</h2>
-      <ul id="zug-liste" class="liste"></ul>
-      <p id="zug-leer" class="hinweis" hidden>Im Spielstand fährt noch kein Zug. Sobald einer unterwegs ist, erscheint er hier und auf dem Lageplan – alle 10 Sekunden neu.</p>
-    </section>
-
-    <section class="block" aria-labelledby="h-maschinen">
-      <h2 id="h-maschinen">Maschinen</h2>
-      <div class="zaehler">
-        <div><b id="n-voll">–</b><span><i class="k k-voll"></i>voll</span></div>
-        <div><b id="n-teil">–</b><span><i class="k k-teil"></i>gedrosselt</span></div>
-        <div><b id="n-steht">–</b><span><i class="k k-steht"></i>steht</span></div>
-      </div>
-      <ul id="steht-liste" class="liste"></ul>
-      <button type="button" class="mehr" id="steht-mehr" hidden></button>
-    </section>
-
-    <section class="block" aria-labelledby="h-vorkommen">
-      <h2 id="h-vorkommen">Freie Vorkommen <small class="einheit">rund um die Fabrik</small></h2>
-      <ul id="vorkommen-liste" class="liste"></ul>
-      <p id="vorkommen-leer" class="hinweis" hidden>Alle Vorkommen rund um die Fabrik werden schon abgebaut.</p>
-      <button type="button" class="mehr" id="vorkommen-mehr" hidden></button>
-    </section>
+    <div class="panel" id="p-anlagen" role="tabpanel" aria-labelledby="r-anlagen" hidden>
+      <section class="block" aria-labelledby="h-kraftwerke">
+        <h2 id="h-kraftwerke">Kraftwerke</h2>
+        <ul id="kraftwerk-liste" class="liste engpass ziel"></ul>
+      </section>
+      <section class="block" aria-labelledby="h-maschinen">
+        <h2 id="h-maschinen">Maschinen</h2>
+        <div class="zaehler">
+          <div><b id="n-voll">–</b><span><i class="k k-voll"></i>voll</span></div>
+          <div><b id="n-teil">–</b><span><i class="k k-teil"></i>gedrosselt</span></div>
+          <div><b id="n-steht">–</b><span><i class="k k-steht"></i>steht</span></div>
+        </div>
+        <ul id="steht-liste" class="liste"></ul>
+        <button type="button" class="mehr" id="steht-mehr" hidden></button>
+      </section>
+      <section class="block" aria-labelledby="h-zuege">
+        <h2 id="h-zuege">Züge</h2>
+        <ul id="zug-liste" class="liste"></ul>
+        <p id="zug-leer" class="hinweis" hidden>Im Spielstand fährt noch kein Zug. Sobald einer unterwegs ist, erscheint er hier und auf dem Lageplan, alle 10 Sekunden neu.</p>
+      </section>
+      <section class="block" aria-labelledby="h-vorkommen">
+        <h2 id="h-vorkommen">Freie Vorkommen <small class="einheit">rund um die Fabrik</small></h2>
+        <ul id="vorkommen-liste" class="liste"></ul>
+        <p id="vorkommen-leer" class="hinweis" hidden>Alle Vorkommen rund um die Fabrik werden schon abgebaut.</p>
+        <button type="button" class="mehr" id="vorkommen-mehr" hidden></button>
+      </section>
+    </div>
 
     <footer class="fuss"><span id="fuss"></span> <button type="button" class="mehr" id="teilen">Diesen Ausschnitt teilen</button></footer>
   </aside>
