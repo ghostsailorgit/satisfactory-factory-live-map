@@ -1,4 +1,4 @@
-# Werkplan
+# Werkplan – Satisfactory Factory Live Map
 
 Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, live vom Dedicated Server.
 
@@ -59,6 +59,22 @@ Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten
   - `fluss.js`: Sankey-Layout.
 - Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
 - Die Gegenstände tragen die englischen Namen, wie FRM sie liefert.
+
+## Andere Projekte
+
+Je nachdem, was du suchst, passt vielleicht eins dieser Projekte besser:
+
+- [Fade97/satisfactory-logistics-map](https://github.com/Fade97/satisfactory-logistics-map): Live-Karte mit Produktion, Strom, Logistik, Verlauf und Produktionsplaner. Größer als der Werkplan, englische Oberfläche.
+- [Jonathan-Hofmann/ficsit-remote-monitoring-dasboard](https://github.com/Jonathan-Hofmann/ficsit-remote-monitoring-dasboard) und [KingOfPoptart/FicsitRemoteMonitoringFrontEnd](https://github.com/KingOfPoptart/FicsitRemoteMonitoringFrontEnd): Dashboards für FRM.
+- [featheredtoast/satisfactory-monitoring](https://github.com/featheredtoast/satisfactory-monitoring): Grafana und Prometheus für FRM. Der Werkplan kann dessen Prometheus mitnutzen.
+- [Sankeyfactory](https://github.com/Sankeyfactory/sankeyfactory.github.io): Produktionsketten als Sankey zum *Planen*, nicht live.
+
+So unterscheidet sich der Werkplan davon:
+- deutsche Oberfläche
+- keine Abhängigkeiten: nur die Python-Standardbibliothek, kein Build
+- Produktionsketten live aus den echten Maschinenwerten
+- schont den Spielserver
+- keine Grafiken aus dem Spiel
 
 ## Lizenz
 
