@@ -27,6 +27,7 @@
       <label><input type="checkbox" data-ebene="maschinen" checked><i class="k k-voll"></i>Maschinen</label>
       <label><input type="checkbox" data-ebene="rohstoffe" checked><i class="k k-roh"></i>Vorkommen</label>
       <label><input type="checkbox" data-ebene="bahn" checked><i class="k k-zug"></i>Züge</label>
+      <label><input type="checkbox" data-ebene="lager" checked><i class="k k-kiste"></i>Lager</label>
       <label><input type="checkbox" data-ebene="spieler" checked><i class="k k-spieler"></i>Spieler</label>
     </details>
     <div class="massstab nur-karte"><span id="massstab-strich"></span><b id="massstab-text"></b></div>
@@ -50,6 +51,13 @@
       <h2 id="h-prod">Produktion pro Minute</h2>
       <ol id="prod-liste" class="prod"></ol>
       <button type="button" class="mehr" id="prod-mehr" hidden></button>
+    </section>
+
+    <section class="block" aria-labelledby="h-lager">
+      <h2 id="h-lager">Lager</h2>
+      <p id="lager-summe" class="hinweis">–</p>
+      <ul id="lager-liste" class="liste"></ul>
+      <button type="button" class="mehr" id="lager-mehr" hidden></button>
     </section>
 
     <section class="block" aria-labelledby="h-zuege">

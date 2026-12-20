@@ -10,7 +10,10 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
   - Icons: nach jedem Geometrie-Abruf lädt der Sammler fehlende Icons aus der öffentlichen Sammlung von
     SatisfactoryTools (ICON_SOURCE) in ICON_DIR und liefert sie selbst aus. Der Browser lädt nichts von außen.
     Eigene Bilder in site/icons/ (icons-einlesen.py) haben Vorrang. ICON_SOURCE=off schaltet das ab.
-Ausgabe: geo.json, live.json, zuege.json – kompakt (Meter statt Zentimeter, gerundet).
+  - Lager: alle LAGER_INTERVAL Sekunden getStorageInv (Inhalt, Ort und Belegung jeder Kiste).
+  - Namen in SPRACHE (Standard de): einmalig über die Sprachverweise des Satisfactory-Wikis, danach aus dem Cache.
+    SPRACHE=en lässt die Namen wie im Spiel.
+Ausgabe: geo.json, live.json, zuege.json, lager.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
 import json, os, re, threading, time, urllib.parse, urllib.request
@@ -21,7 +24,10 @@ PROM = os.environ.get("PROM_URL", "").rstrip("/")  # leer = alles direkt aus FRM
 DATA = os.environ.get("DATA_DIR", "/data")
 SITE = os.environ.get("SITE_DIR", "/srv/site")
 PORT = int(os.environ.get("PORT", "8080"))
-ICON_DIR = os.environ.get("ICON_DIR", "/icons")
+CACHE = os.environ.get("CACHE_DIR", "/cache")  # bleibt über Neustarts erhalten (Icons, Namen)
+ICON_DIR = f"{CACHE}/icons"
+SPRACHE = os.environ.get("SPRACHE", "de").strip().lower()
+LAGER_INTERVAL = int(os.environ.get("LAGER_INTERVAL", "60"))
 ICON_SOURCE = os.environ.get("ICON_SOURCE", "greeny/SatisfactoryTools@master:www/assets/images/items")
 GEO_INTERVAL = int(os.environ.get("GEO_INTERVAL", "1800"))
 LIVE_INTERVAL = int(os.environ.get("LIVE_INTERVAL", "30"))
@@ -144,14 +150,97 @@ def build_geo():
         "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe, "klassen": {k: v for k, v in klassen.items() if v},
     })
     GEO.update(machines=machines, fuels=fuels)
+    g = {"machines": machines, "generators": generators, "extractors": extractors, "nodes": res,
+         "klassen": {k: v for k, v in klassen.items() if v}}
     try:
-        hole_icons({"machines": machines, "generators": generators, "extractors": extractors, "nodes": res,
-                    "klassen": {k: v for k, v in klassen.items() if v}})
+        hole_icons(g)
     except Exception as e:  # ohne Icons geht es auch
         print(f"Icons: {e}", flush=True)
+    namen = set(icon_namen(g)) | {mm["r"] for mm in machines if mm["r"]}
+    try:
+        namen |= set(json.load(open(f"{DATA}/live.json")).get("products", {}))
+    except (OSError, ValueError):
+        pass
+    uebersetze(namen)
 
 
 GEO = {}  # letzte Geometrie für die Flussberechnung
+NAMEN_LOCK = threading.Lock()
+NAMEN_FEHLT = set()  # ohne Sprachverweis im Wiki – nicht bei jedem Durchlauf neu fragen
+
+
+def wiki(sprache, **p):
+    pfad = "" if sprache == "en" else f"/{sprache}"
+    q = urllib.parse.urlencode({**p, "format": "json"})
+    req = urllib.request.Request(f"https://satisfactory.fandom.com{pfad}/api.php?{q}",
+                                 headers={"User-Agent": "werkplan/1.0 (Satisfactory factory map)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+ZIELWIKI = {}  # Seiten des Wikis in SPRACHE → ihre Sprachverweise (einmal je Prozess geladen)
+
+
+def zielwiki():
+    if not ZIELWIKI:
+        weiter = {}
+        while True:
+            d = wiki(SPRACHE, action="query", generator="allpages", gapnamespace=0, gapfilterredir="nonredirects",
+                     gaplimit="max", prop="langlinks", lllimit="max", **weiter)
+            for p in d.get("query", {}).get("pages", {}).values():
+                ZIELWIKI.setdefault(p["title"], set()).update((l["lang"], l["*"]) for l in p.get("langlinks", []))
+            if "continue" not in d:
+                break
+            weiter = d["continue"]
+            time.sleep(0.5)
+    return ZIELWIKI
+
+
+def uebersetze(namen):
+    """Fehlende Übersetzungen aus dem Satisfactory-Wiki holen. Erst über den Sprachverweis der englischen Seite;
+    fehlt der, über die Seite im Wiki der Zielsprache, die auf die englische Seite verweist oder dieselbe
+    Seite in einer dritten Sprache verlinkt. Ohne Treffer bleibt der Name, wie er im Spiel heißt."""
+    if SPRACHE in ("", "en", "off"):
+        return
+    pfad = f"{CACHE}/namen-{SPRACHE}.json"
+    with NAMEN_LOCK:
+        try:
+            bekannt = json.load(open(pfad))
+        except (OSError, ValueError):
+            bekannt = {}
+        offen = sorted(n for n in namen if n and n not in bekannt and n not in NAMEN_FEHLT)
+        neu = 0
+        for i in range(0, len(offen), 40):
+            teil = offen[i:i + 40]
+            d = wiki("en", action="query", titles="|".join(teil), prop="langlinks", lllimit="max", redirects=1).get("query", {})
+            umweg = {x["from"]: x["to"] for x in d.get("normalized", []) + d.get("redirects", [])}
+            seiten = {p["title"]: {(l["lang"], l["*"]) for l in p.get("langlinks", [])} for p in d.get("pages", {}).values()}
+            for n in teil:
+                t = n
+                while t in umweg:
+                    t = umweg[t]
+                if schluessel(t) != schluessel(n):  # Weiterleitung auf etwas anderes (Geyser → Geothermal Generator)
+                    NAMEN_FEHLT.add(n)
+                    continue
+                ll = seiten.get(t, set())
+                ziel = next((x for lang, x in ll if lang == SPRACHE), "")
+                if not ziel:
+                    treffer = [z for z, v in zielwiki().items() if ("en", t) in v] or \
+                              [z for z, v in zielwiki().items() if ll & v]
+                    ziel = treffer[0] if len(treffer) == 1 else ""
+                ziel = ziel.split("#")[0].strip()
+                if ziel and ziel != n:
+                    bekannt[n] = ziel
+                    neu += 1
+                else:
+                    NAMEN_FEHLT.add(n)
+            time.sleep(0.5)
+        if neu:
+            tmp = f"{pfad}.tmp"
+            with open(tmp, "w") as f:
+                json.dump(bekannt, f, ensure_ascii=False, indent=0, sort_keys=True)
+            os.replace(tmp, pfad)
+            print(f"Namen ({SPRACHE}): {neu} neu, {len(bekannt)} bekannt", flush=True)
 
 
 def schluessel(name):
@@ -183,6 +272,7 @@ def hole_icons(geo):
     """Fehlende Icons aus der Sammlung laden (je Bild einmal, danach aus dem Cache)."""
     if ICON_SOURCE == "off":
         return
+    os.makedirs(ICON_DIR, exist_ok=True)
     repo, _, pfad = ICON_SOURCE.partition(":")
     repo, _, zweig = repo.partition("@")
     index_pfad = f"{ICON_DIR}/index.json"
@@ -323,6 +413,23 @@ def build_trains():
     write("zuege.json", {"stand": int(time.time()), "zuege": zuege, "spieler": spieler})
 
 
+def build_lager():
+    kisten, summe, wo = [], {}, {}
+    for i, k in enumerate(frm("getStorageInv")):
+        inv = {}
+        for s in k.get("Inventory", []):
+            inv[s["Name"]] = inv.get(s["Name"], 0) + s["Amount"]
+        for n, a in inv.items():
+            summe[n] = summe.get(n, 0) + a
+            wo.setdefault(n, []).append(len(kisten))
+        kisten.append({"n": k.get("Name", "?"), "x": m(k["location"]["x"]), "y": m(k["location"]["y"]),
+                       "rot": round(k["location"].get("rotation", 0)), "slots": k.get("Slots", 0),
+                       "belegt": k.get("SlotsUsed", 0), "inv": sorted(inv.items(), key=lambda t: -t[1])})
+    write("lager.json", {"stand": int(time.time()), "kisten": kisten,
+                         "summe": [[n, a, wo[n]] for n, a in sorted(summe.items(), key=lambda t: -t[1])]})
+    uebersetze(set(summe) | {k["n"] for k in kisten})
+
+
 def loop(fn, interval, name):
     while True:
         try:
@@ -340,7 +447,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         p = urllib.parse.urlparse(path).path
-        if p in ("/geo.json", "/live.json", "/zuege.json"):
+        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json"):
             return f"{DATA}{p}"
         if p.startswith("/icons/") and p != "/icons/index.json":
             eigen = super().translate_path(path)  # eigene Bilder in site/icons haben Vorrang
@@ -350,14 +457,16 @@ class Handler(SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def do_GET(self):
-        if urllib.parse.urlparse(self.path).path == "/icons/index.json":
-            return self.icon_index()
+        p = urllib.parse.urlparse(self.path).path
+        if p == "/icons/index.json":  # Cache und eigene Bilder zusammen (eigene gewinnen)
+            return self.json_aus(f"{ICON_DIR}/index.json", f"{SITE}/icons/index.json")
+        if p == "/namen.json":
+            return self.json_aus(f"{CACHE}/namen-{SPRACHE}.json")
         return super().do_GET()
 
-    def icon_index(self):
-        """Index aus dem Cache und den eigenen Bildern zusammenführen (eigene gewinnen)."""
+    def json_aus(self, *pfade):
         index = {}
-        for pfad in (f"{ICON_DIR}/index.json", f"{SITE}/icons/index.json"):
+        for pfad in pfade:
             try:
                 index.update(json.load(open(pfad)))
             except (OSError, ValueError):
@@ -382,4 +491,5 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(build_geo, GEO_INTERVAL, "geo"), daemon=True).start()
     threading.Thread(target=loop, args=(build_live, LIVE_INTERVAL, "live"), daemon=True).start()
     threading.Thread(target=loop, args=(build_trains, TRAIN_INTERVAL, "zuege"), daemon=True).start()
+    threading.Thread(target=loop, args=(build_lager, LAGER_INTERVAL, "lager"), daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

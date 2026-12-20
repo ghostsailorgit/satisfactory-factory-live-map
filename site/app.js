@@ -28,7 +28,10 @@ function iconImg(name, cls = 'ico') {
   return i;
 }
 
-let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [], folgeZug = null;
+let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [], folgeZug = null, lager = null, markierteKisten = [];
+// Anzeigenamen in der eingestellten Sprache (namen.json vom Sammler); intern bleiben die Spielnamen
+let namen = {};
+const dt = (n) => namen[n] || n;
 const schichten = {};
 
 function el(name, attrs = {}, parent) {
@@ -52,7 +55,7 @@ function zeichne() {
   for (const n of geo.nodes) {
     const r = n.p === 'Pure' ? 9 : n.p === 'Normal' ? 7 : 5;
     const p = el('path', { d: `M${n.x} ${n.y - r}L${n.x + r} ${n.y}L${n.x} ${n.y + r}L${n.x - r} ${n.y}Z`, class: `vorkommen${n.e ? ' genutzt' : ''}` }, schichten.rohstoffe);
-    p.dataset.tipp = `${n.t}|${{ Pure: 'rein', Normal: 'normal', Impure: 'unrein' }[n.p] || n.p}${n.e ? ', wird abgebaut' : ', frei'}`;
+    p.dataset.tipp = `${dt(n.t)}|${{ Pure: 'rein', Normal: 'normal', Impure: 'unrein' }[n.p] || n.p}${n.e ? ', wird abgebaut' : ', frei'}`;
   }
 
   schichten.strom = el('g', { class: 'strom' }, svg);
@@ -91,22 +94,24 @@ function zeichne() {
   }
   for (const g of geo.generators) {
     const c = el('circle', { cx: g.x, cy: g.y, r: g.n.includes('Biomass') ? 3 : 6, class: 'kraftwerk' }, schichten.maschinen);
-    c.dataset.tipp = `${g.n}|${fmt(g.cap)} MW`;
+    c.dataset.tipp = `${dt(g.n)}|${fmt(g.cap)} MW`;
   }
   for (const e of geo.extractors) {
     const p = el('path', { d: `M${e.x} ${e.y - 6}L${e.x + 5.5} ${e.y + 4}L${e.x - 5.5} ${e.y + 4}Z`, class: 'foerderer' }, schichten.maschinen);
-    p.dataset.tipp = `${e.n}|${e.r}, bis ${fmt(e.max)} pro Minute`;
+    p.dataset.tipp = `${dt(e.n)}|${dt(e.r)}, bis ${fmt(e.max)} pro Minute`;
   }
   if (geo.hub) {
     el('circle', { cx: geo.hub.x, cy: geo.hub.y, r: 14, class: 'hub' }, schichten.maschinen);
     el('text', { x: geo.hub.x + 20, y: geo.hub.y + 5, class: 'hub-text' }, schichten.maschinen).textContent = 'HUB';
   }
+  schichten.lager = el('g', {}, svg);
   schichten.spieler = el('g', {}, svg);
   document.querySelectorAll('[data-ebene]').forEach((c) => schichten[c.dataset.ebene].classList.toggle('aus', !c.checked));
   schichten.maschinen.after(schichten.bahn);
   faerbe();
   zeichneZuege();
   zeichneSpieler();
+  zeichneLager();
 }
 
 function zustandVon(m) {
@@ -161,7 +166,9 @@ function zoom(faktor, px = svg.clientWidth / 2, py = svg.clientHeight / 2) {
 svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 const zeiger = new Map();
 let pinchAbstand = 0;
-svg.addEventListener('pointerdown', (e) => { if (folgeZug) { folgeZug = null; zeichneZuege(); } svg.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, e); svg.classList.add('zieht'); });
+svg.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); getSelection()?.removeAllRanges(); // markierter Text würde sonst als Ziehen-und-Ablegen das Verschieben abbrechen
+  if (folgeZug) { folgeZug = null; zeichneZuege(); } svg.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, e); svg.classList.add('zieht'); });
 svg.addEventListener('pointermove', (e) => {
   if (!zeiger.has(e.pointerId)) return tippZeigen(e);
   const alt = zeiger.get(e.pointerId);
@@ -182,13 +189,13 @@ svg.addEventListener('pointerup', los);
 svg.addEventListener('pointercancel', los);
 svg.addEventListener('pointerleave', () => { $('#tipp').hidden = true; });
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoom(b.dataset.zoom > 0 ? 1 / 1.5 : 1.5)));
-$('[data-ganz]').addEventListener('click', () => { markiere([]); ganz(); });
+$('[data-ganz]').addEventListener('click', () => { markiere([]); markiereKisten([]); ganz(); });
 document.querySelectorAll('[data-ebene]').forEach((c) => c.addEventListener('change', () => schichten[c.dataset.ebene]?.classList.toggle('aus', !c.checked)));
 window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fluss') fluss(); });
 
 /* ---------------------------------------------------------------- Ansicht: Lageplan oder Produktionsketten */
 let ansicht = 'karte';
-const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, iconUrl, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
+const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, iconUrl, dt, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
 document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('click', () => {
   ansicht = b.dataset.ansicht;
   document.querySelectorAll('[data-ansicht]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
@@ -206,10 +213,17 @@ function tippZeigen(e) {
   if (t.dataset?.i != null) {
     const m = geo.machines[+t.dataset.i];
     const pc = live?.eff[key(m.x, m.y)];
-    titel = m.r ? `${m.n}: ${m.r}` : m.n;
+    titel = m.r ? `${dt(m.n)}: ${dt(m.r)}` : dt(m.n);
     text = `${ZUSTAND[zustandVon(m)]}${pc != null && m.r ? ` (${fmt(pc)} %)` : ''}` +
-      (m.out.length ? `<br>${m.out.map((o) => `${esc(o)}: bis ${fmt(m.max[o], 1)}/min`).join('<br>')}` : '') +
-      (m.in.length ? `<br><span>aus ${m.in.map(esc).join(', ')}</span>` : '');
+      (m.out.length ? `<br>${m.out.map((o) => `${esc(dt(o))}: bis ${fmt(m.max[o], 1)}/min`).join('<br>')}` : '') +
+      (m.in.length ? `<br><span>aus ${m.in.map((x) => esc(dt(x))).join(', ')}</span>` : '');
+  } else if (t.dataset?.k != null) {
+    const k = lager.kisten[+t.dataset.k];
+    titel = dt(k.n);
+    text = `${k.belegt} von ${k.slots} Plätzen belegt` + k.inv.map(([n, a]) => {
+      const u = iconUrl(n);
+      return `<br>${u ? `<img class="ico" src="${esc(u)}" alt="">` : ''}${esc(dt(n))}: ${fmt(a)}`;
+    }).join('');
   } else if (t.closest?.('[data-tipp]')) {
     [titel, text] = t.closest('[data-tipp]').dataset.tipp.split('|');
     text = esc(text);
@@ -228,6 +242,7 @@ function tippZeigen(e) {
 /* ---------------------------------------------------------------- Tafel */
 function markiere(idx) {
   markiert = idx;
+  if (idx.length && markierteKisten.length) markiereKisten([]);
   faerbe();
   if (!idx.length) return;
   const ms = idx.map((i) => geo.machines[i]);
@@ -235,7 +250,7 @@ function markiere(idx) {
   passe(Math.min(...xs) - 60, Math.min(...ys) - 60, Math.max(...xs) + 60, Math.max(...ys) + 60);
 }
 
-const offen = { steht: false, prod: false };
+const offen = { steht: false, prod: false, lager: false };
 function kuerze(liste, knopf, wer, n, wort) {
   const alle = [...liste.children];
   alle.forEach((li, i) => { li.hidden = !offen[wer] && i >= n; });
@@ -293,10 +308,10 @@ function tafel() {
     const b = document.createElement('button');
     b.type = 'button';
     b.innerHTML = '<span></span><small></small>';
-    b.firstChild.textContent = rezept;
+    b.firstChild.textContent = dt(rezept);
     const ico = iconImg(geo.machines[idx[0]].out[0] || typ);
     if (ico) b.firstChild.prepend(ico);
-    b.lastChild.textContent = `${idx.length} × ${typ} steht · zeigen`;
+    b.lastChild.textContent = `${idx.length} × ${dt(typ)} steht · zeigen`;
     b.addEventListener('click', () => markiere(idx));
     li.appendChild(b); liste.appendChild(li);
   });
@@ -313,13 +328,13 @@ function tafel() {
     li.innerHTML = `<span class="name"></span><b>${fmt(p.prod, p.prod < 10 ? 1 : 0)}</b>
       <span class="bar"><span style="width:${Math.min(100, ((p.prod || 0) / Math.max(p.cap || 0, 1)) * 100)}%"></span></span>
       <span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? `${fmt(-netto, 1)} pro Minute zu wenig` : netto > 1 ? `${fmt(netto, 1)} übrig` : 'wird ganz verbraucht'} · möglich ${fmt(p.cap, 0)}</span>`;
-    li.querySelector('.name').textContent = name;
+    li.querySelector('.name').textContent = dt(name);
     const ico = iconImg(name);
     if (ico) li.querySelector('.name').prepend(ico);
     ol.appendChild(li);
   }
   kuerze(ol, $('#prod-mehr'), 'prod', 8, ['weiteres Produkt', 'weitere Produkte']);
-  $('#fuss').textContent = `Karte von ${uhr(geo.stand)}, Zahlen von ${uhr(live.stand)} · Namen wie im Spiel (englisch)`;
+  $('#fuss').textContent = `Karte von ${uhr(geo.stand)}, Zahlen von ${uhr(live.stand)}${Object.keys(namen).length ? ' · Namen aus dem Satisfactory-Wiki' : ' · Namen wie im Spiel'}`;
   faerbe();
 }
 
@@ -386,6 +401,48 @@ function zeichneSpieler() {
   }
   for (const g of da.values()) g.remove();
 }
+/* ---------------------------------------------------------------- Lager (Kisten, jede Minute) */
+const KISTE = { 'Industrial Storage Container': [6, 4], 'Storage Container': [5, 2.5] };
+function zeichneLager() {
+  if (!lager || !schichten.lager) return;
+  schichten.lager.replaceChildren();
+  lager.kisten.forEach((k, i) => {
+    const [w, h] = KISTE[k.n] || [2, 2];
+    const r = el('rect', { x: k.x - w / 2, y: k.y - h / 2, width: w, height: h, transform: `rotate(${k.rot} ${k.x} ${k.y})`, 'data-k': i,
+      class: `kiste${k.belegt ? '' : ' leer'}${markierteKisten.includes(i) ? ' markiert' : ''}` }, schichten.lager);
+    r.style.setProperty('--fuell', k.slots ? k.belegt / k.slots : 0);
+  });
+
+  const plaetze = lager.kisten.reduce((s, k) => s + k.slots, 0), belegt = lager.kisten.reduce((s, k) => s + k.belegt, 0);
+  $('#lager-summe').textContent = `${lager.kisten.length} Kisten, ${fmt(belegt)} von ${fmt(plaetze)} Plätzen belegt (${fmt(plaetze ? (belegt / plaetze) * 100 : 0)} %)`;
+  const liste = $('#lager-liste');
+  liste.replaceChildren();
+  for (const [name, menge, wo] of lager.summe) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.innerHTML = '<span></span><small></small>';
+    b.firstChild.textContent = dt(name);
+    const ico = iconImg(name);
+    if (ico) b.firstChild.prepend(ico);
+    b.lastChild.textContent = `${fmt(menge)} · ${wo.length === 1 ? '1 Kiste' : `${wo.length} Kisten`}`;
+    b.addEventListener('click', () => markiereKisten(wo));
+    li.appendChild(b); liste.appendChild(li);
+  }
+  kuerze(liste, $('#lager-mehr'), 'lager', 8, ['weiterer Gegenstand', 'weitere Gegenstände']);
+}
+function markiereKisten(idx) {
+  markierteKisten = idx;
+  if (idx.length && markiert.length) markiere([]);
+  schichten.lager?.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('markiert', idx.includes(i)));
+  if (!idx.length) return;
+  const ks = idx.map((i) => lager.kisten[i]);
+  if (!$('[data-ebene=lager]').checked) { $('[data-ebene=lager]').checked = true; schichten.lager.classList.remove('aus'); }
+  const xs = ks.map((k) => k.x), ys = ks.map((k) => k.y);
+  passe(Math.min(...xs) - 40, Math.min(...ys) - 40, Math.max(...xs) + 40, Math.max(...ys) + 40);
+}
+async function ladeLager() {
+  try { lager = await lade('lager.json'); zeichneLager(); } catch { /* nächster Versuch in einer Minute */ }
+}
+
 async function ladeZuege() {
   try { const d = await lade('zuege.json'); zuege = d.zuege; spieler = d.spieler || []; zeichneZuege(); zeichneSpieler(); } catch { /* nächster Versuch in 10 s */ }
 }
@@ -407,8 +464,11 @@ async function aktualisiere(mitKarte) {
 }
 if (matchMedia('(max-width: 860px)').matches) $('#ebenen').open = false;
 try { icons = await lade('icons/index.json'); } catch { icons = {}; }
+try { namen = await lade('namen.json'); } catch { namen = {}; }
 await aktualisiere(true);
+ladeLager();
+setInterval(ladeLager, 60_000);
 setInterval(() => aktualisiere(false), 30_000);
 ladeZuege();
 setInterval(ladeZuege, 10_000);
-setInterval(() => aktualisiere(true), 600_000);
+setInterval(async () => { try { namen = await lade('namen.json'); } catch { /* alte Namen behalten */ } aktualisiere(true); }, 600_000);

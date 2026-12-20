@@ -17,6 +17,8 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
 - **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
+- **Lager:** Was in den Kisten liegt, zusammengezählt über alle Kisten, und wie voll sie sind. Ein Klick auf einen Gegenstand zeigt im Plan, in welchen Kisten er liegt. Fährt man über eine Kiste, sieht man ihren Inhalt.
+- **Deutsche Namen:** Gegenstände, Maschinen und Rohstoffe heißen wie in der deutschen Spielfassung (siehe [Namen](#namen)).
 - **Spieler:** Wer online ist, steht live mit Blickrichtung auf der Karte. Wer offline ist, erscheint blass dort, wo er sich ausgeloggt hat.
 
 | Produktionsketten | Handy |
@@ -48,7 +50,7 @@ Die Seite zeigt Icons an vier Stellen:
 - in den Produktionsketten
 - auf der Karte, sobald man hineinzoomt
 
-Die Icons lädt der Sammler **automatisch** aus der öffentlichen Icon-Sammlung von [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools). Er holt dabei nur die Bilder, die in deiner Fabrik vorkommen, und nur einmal. Danach liegen sie im Ordner `icon-cache/` und überstehen Neustarts. Kommt ein neues Produkt hinzu, lädt er dessen Icon beim nächsten Geometrie-Abruf nach. Der Browser selbst lädt nichts von außen.
+Die Icons lädt der Sammler **automatisch** aus der öffentlichen Icon-Sammlung von [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools). Er holt dabei nur die Bilder, die in deiner Fabrik vorkommen, und nur einmal. Danach liegen sie im Ordner `cache/icons/` und überstehen Neustarts. Kommt ein neues Produkt hinzu, lädt er dessen Icon beim nächsten Geometrie-Abruf nach. Der Browser selbst lädt nichts von außen.
 
 Die Spielgrafiken gehören Coffee Stain Studios, deshalb sind sie **nicht in diesem Repo**.
 
@@ -64,6 +66,14 @@ python3 icons-einlesen.py /pfad/zu/bildern
 
 Das Skript ordnet die Bilder über den Dateinamen zu. Es versteht sowohl Anzeigenamen als auch die internen Klassennamen des Spiels, etwa `Iron Plate.png`, `IconDesc_IronPlates_256.png`, `Desc_IronPlate_C.png` oder `desc-ironplate-c_64.png`. Am Ende meldet es, welche Bilder noch fehlen.
 
+## Namen
+
+FRM liefert alle Namen auf Englisch. Der Sammler übersetzt sie einmal über das [Satisfactory-Wiki](https://satisfactory.fandom.com) und speichert sie in `cache/`. Er nimmt dafür den Sprachverweis der englischen Wiki-Seite. Fehlt der, sucht er die Seite im Wiki der Zielsprache, die zur englischen Seite gehört. Wo das Wiki keinen Namen kennt, bleibt der englische Spielname stehen.
+
+| Einstellung | Bedeutung |
+|---|---|
+| `SPRACHE` | Wiki-Sprachkürzel, Standard `de`. Andere Sprachen wie `fr` oder `es` gehen genauso, soweit das Wiki sie hat. `en` lässt die Namen wie im Spiel. |
+
 ## Wie oft der Spielserver gefragt wird
 
 FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
@@ -73,17 +83,18 @@ FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
 | Geometrie | getFactory, getGenerators, getExtractor, getBelts, getCables, getTrainRails, getTrainStation, getResourceNode, getHUBTerminal | `GEO_INTERVAL`, Standard 30 min |
 | Laufende Werte | aus Prometheus, oder ohne `PROM_URL` getPower, getProdStats, getFactory, getExtractor, getSessionInfo, getPlayer | `LIVE_INTERVAL`, Standard 30 s |
 | Züge und Spieler | getTrains, getPlayer | `TRAIN_INTERVAL`, Standard 10 s |
+| Lager | getStorageInv | `LAGER_INTERVAL`, Standard 60 s |
 
-Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json` und `zuege.json` mit wenigen KB.
+Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json`, `zuege.json` und `lager.json` mit wenigen KB.
 
 ## Aufbau
 
 - `sammler.py`: Holt die Daten, rechnet sie auf Meter um, berechnet die Produktionsketten und liefert Seite und JSON aus. Es nutzt nur die Python-Standardbibliothek.
 - `site/`: Reines HTML, CSS und JavaScript ohne Build-Schritt und ohne Bibliotheken.
-  - `app.js`: Lageplan als SVG, Tafel und Züge.
+  - `app.js`: Lageplan als SVG, Tafel, Lager, Züge und Spieler.
   - `fluss.js`: Sankey-Layout.
 - Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
-- Die Gegenstände tragen die englischen Namen, wie FRM sie liefert.
+- `cache/`: Automatisch geladene Icons und übersetzte Namen. Der Ordner ist nicht im Repo.
 
 ## Andere Projekte
 

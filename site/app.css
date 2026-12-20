@@ -123,7 +123,7 @@ button, input { font: inherit; color: inherit; }
 
 .werk { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100vh; }
 .plan { position: relative; overflow: hidden; background: var(--grund); }
-#karte { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#karte { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #karte.zieht { cursor: grabbing; }
 .tafel { background: var(--flaeche); border-left: 1px solid var(--linie); overflow-y: auto; padding: 22px 22px 28px; }
 
@@ -138,6 +138,9 @@ button, input { font: inherit; color: inherit; }
 .maschine.steht { fill: var(--grund); stroke: var(--krit); }
 .maschine.frei { fill: var(--grund); stroke: var(--leise); }
 .maschine:hover, .maschine.markiert { stroke: var(--text); stroke-width: 3; }
+.kiste { fill: color-mix(in srgb, var(--leise) calc(var(--fuell, 0) * 70%), var(--grund)); stroke: var(--leise); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.kiste.leer { stroke-dasharray: 3 2; }
+.kiste:hover, .kiste.markiert { stroke: var(--ficsit); stroke-width: 3; }
 .kraftwerk { fill: var(--strom); stroke: var(--grund); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .foerderer { fill: var(--roh); stroke: var(--grund); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .vorkommen { fill: none; stroke: var(--roh); stroke-width: 1.2; opacity: .6; vector-effect: non-scaling-stroke; }
@@ -207,6 +210,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 .k-teil { background: color-mix(in srgb, var(--ficsit) 25%, var(--grund)); border: 1.5px solid var(--ficsit); }
 .k-steht { border: 1.5px solid var(--krit); }
 .k-zug { background: var(--zug); border-radius: 6px; height: 8px; }
+.k-kiste { background: color-mix(in srgb, var(--leise) 45%, var(--grund)); border: 1.5px solid var(--leise); }
 .k-spieler { background: var(--text); border-radius: 50%; width: 10px; height: 10px; }
 .k-roh { border: 1.5px solid var(--roh); transform: rotate(45deg) scale(.8); }
 

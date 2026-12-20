@@ -11,7 +11,7 @@ function el(name, attrs, parent) {
   return n;
 }
 
-export function zeichneFluss(svg, kette, produkte, iconUrl, breite, hoeheVerfuegbar = 600) {
+export function zeichneFluss(svg, kette, produkte, iconUrl, anzeige, breite, hoeheVerfuegbar = 600) {
   svg.replaceChildren();
   if (!kette.length) {
     el('text', { x: 24, y: 40, class: 'fluss-name' }, svg).textContent = 'Gerade fließt nichts – keine Maschine meldet Produktion.';
@@ -82,7 +82,7 @@ export function zeichneFluss(svg, kette, produkte, iconUrl, breite, hoeheVerfueg
       d: `M${x0} ${l.y0}C${xm} ${l.y0} ${xm} ${l.y1} ${x1} ${l.y1}L${x1} ${l.y1 + l.b}C${xm} ${l.y1 + l.b} ${xm} ${l.y0 + l.b} ${x0} ${l.y0 + l.b}Z`,
       fill: farbe(art(l.von)), class: 'fluss-band',
     }, gB);
-    el('title', {}, l.pfad).textContent = `${l.von.name} → ${l.nach.name}: ${fmt(l.v)} pro Minute`;
+    el('title', {}, l.pfad).textContent = `${anzeige(l.von.name)} → ${anzeige(l.nach.name)}: ${fmt(l.v)} pro Minute`;
   }
   for (const n of knoten.values()) {
     const g = el('g', { class: 'fluss-knoten', tabindex: 0 }, gK);
@@ -93,7 +93,7 @@ export function zeichneFluss(svg, kette, produkte, iconUrl, breite, hoeheVerfueg
     const tx = rechts ? n.x - 8 - versatz : n.x + knotenB + 8 + versatz, anker = rechts ? 'end' : 'start';
     if (ico) el('image', { href: ico, x: rechts ? n.x - 34 : n.x + knotenB + 6, y: n.y + n.h / 2 - 13, width: 26, height: 26 }, g);
     const ty = n.y + n.h / 2;
-    el('text', { x: tx, y: ty - 2, 'text-anchor': anker, class: 'fluss-name' }, g).textContent = n.name;
+    el('text', { x: tx, y: ty - 2, 'text-anchor': anker, class: 'fluss-name' }, g).textContent = anzeige(n.name);
     el('text', { x: tx, y: ty + 15, 'text-anchor': anker, class: 'fluss-menge' }, g).textContent = `${fmt(n.wert)} / min`;
     if (mangel(n)) el('text', { x: tx, y: ty + 31, 'text-anchor': anker, class: 'fluss-mangel' }, g).textContent = `${fmt(mangel(n))} / min zu wenig`;
     // Hervorheben: alles, was in diesen Knoten fließt und aus ihm heraus
