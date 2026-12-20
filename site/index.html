@@ -50,6 +50,13 @@
       <p id="strom-hinweis" class="hinweis"></p>
     </section>
 
+    <section class="block" aria-labelledby="h-engpass">
+      <h2 id="h-engpass">Engpässe <small class="einheit">wenn alle Maschinen voll laufen</small></h2>
+      <ul id="engpass-liste" class="liste engpass"></ul>
+      <p id="engpass-leer" class="hinweis" hidden>Laufen alle Maschinen voll, reicht jeder Gegenstand für alle, die ihn brauchen.</p>
+      <button type="button" class="mehr" id="engpass-mehr" hidden></button>
+    </section>
+
     <section class="block" aria-labelledby="h-prod">
       <h2 id="h-prod">Produktion pro Minute</h2>
       <ol id="prod-liste" class="prod"></ol>
@@ -87,7 +94,7 @@
       <button type="button" class="mehr" id="vorkommen-mehr" hidden></button>
     </section>
 
-    <footer class="fuss" id="fuss"></footer>
+    <footer class="fuss"><span id="fuss"></span> <button type="button" class="mehr" id="teilen">Diesen Ausschnitt teilen</button></footer>
   </aside>
 </main>
 <script type="module" src="app.js"></script>

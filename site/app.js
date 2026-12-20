@@ -123,6 +123,7 @@ function zeichne() {
   zeichneLager();
   zeichneMarken();
   vorkommenTafel();
+  if (live) engpaesse();
   fuelleVorschlaege();
 }
 
@@ -150,7 +151,51 @@ function setze(v) {
   const laenge = [5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((l) => l >= ziel * 0.6) || 2000;
   $('#massstab-strich').style.width = `${laenge / mProPx}px`;
   $('#massstab-text').textContent = laenge >= 1000 ? `${laenge / 1000} km` : `${laenge} m`;
+  merkeAdresse();
 }
+
+/* ---------------------------------------------------------------- Teilbare Adresse: #ort=x,y,breite&suche=…&ansicht=fluss */
+let adresseBereit = false, adresseTimer = 0;
+function merkeAdresse() {
+  if (!adresseBereit) return; // erst nach dem ersten Laden, sonst überschreibt der Startausschnitt einen geteilten Link
+  clearTimeout(adresseTimer);
+  adresseTimer = setTimeout(() => {
+    const p = new URLSearchParams();
+    if (vb) p.set('ort', [vb.x + vb.w / 2, vb.y + vb.h / 2, vb.w].map((v) => Math.round(v)).join(','));
+    const q = $('#suche').value.trim();
+    if (q) p.set('suche', q);
+    if (ansicht === 'fluss') p.set('ansicht', 'fluss');
+    history.replaceState(null, '', `#${p.toString()}`);
+  }, 300);
+}
+function leseAdresse() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const ort = (p.get('ort') || '').split(',').map(Number);
+  if (ort.length === 3 && ort.every(Number.isFinite) && ort[2] > 0) {
+    const h = ort[2] * (svg.clientHeight / svg.clientWidth);
+    setze({ x: ort[0] - ort[2] / 2, y: ort[1] - h / 2, w: ort[2], h });
+  }
+  if (p.get('suche')) { $('#suche').value = p.get('suche'); suche(!ort[2], true); } // mit Ausschnitt: markieren, aber nicht wegzoomen
+  if (p.get('ansicht') === 'fluss') $('[data-ansicht=fluss]').click();
+}
+async function teile() {
+  merkeAdresse();
+  await new Promise((r) => setTimeout(r, 350));
+  const url = location.href, knopf = $('#teilen');
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: document.title, url }); return; }
+    let ok = false;
+    if (navigator.clipboard && isSecureContext) ok = await navigator.clipboard.writeText(url).then(() => true, () => false);
+    if (!ok) { // im Heimnetz ohne HTTPS gibt es die Zwischenablage-Schnittstelle nicht: alter Weg über ein Textfeld
+      const t = Object.assign(document.createElement('textarea'), { value: url });
+      document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove();
+    }
+    if (!ok) throw new Error('kopieren');
+    knopf.textContent = 'Link kopiert';
+  } catch { knopf.textContent = 'Kopieren ging nicht – Adresse oben übernehmen'; }
+  setTimeout(() => { knopf.textContent = 'Diesen Ausschnitt teilen'; }, 2500);
+}
+$('#teilen').addEventListener('click', teile);
 
 function passe(x0, y0, x1, y1) {
   const r = svg.clientWidth / svg.clientHeight;
@@ -215,6 +260,7 @@ document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('c
   $('#fluss-rahmen').hidden = ansicht !== 'fluss';
   $('#tipp').hidden = true;
   if (ansicht === 'fluss') fluss(); else if (vb) setze(vb);
+  merkeAdresse();
 }));
 
 /* ---------------------------------------------------------------- Tooltip */
@@ -253,7 +299,7 @@ function tippZeigen(e) {
 
 /* ---------------------------------------------------------------- Tafel */
 // Hebt Maschinen, Kisten und Vorkommen hervor und zoomt so, dass alle zu sehen sind
-function markiereAlles({ maschinen = [], kisten = [], vorkommen = [] } = {}) {
+function markiereAlles({ maschinen = [], kisten = [], vorkommen = [] } = {}, zoomen = true) {
   markiert = maschinen; markierteKisten = kisten; markierteVorkommen = vorkommen;
   faerbe();
   schichten.lager?.querySelectorAll('rect').forEach((r, i) => r.classList.toggle('markiert', kisten.includes(i)));
@@ -264,7 +310,7 @@ function markiereAlles({ maschinen = [], kisten = [], vorkommen = [] } = {}) {
   }
   const pkt = [...maschinen.map((i) => geo.machines[i]), ...kisten.map((i) => lager.kisten[i]), ...vorkommen.map((i) => geo.nodes[i])];
   zeichneMarken(pkt);
-  if (!pkt.length) return;
+  if (!pkt.length || !zoomen) return;
   const xs = pkt.map((p) => p.x), ys = pkt.map((p) => p.y);
   // Rand: mindestens 50 m, bei weit verteilten Treffern ein Fünftel der Spanne – so liegt nichts unter Leiste oder Ebenen
   const rand = Math.max(50, 0.2 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)));
@@ -280,7 +326,7 @@ function zeichneMarken(pkt = marken) {
   for (const p of pkt) el('circle', { cx: p.x, cy: p.y, class: 'marke' }, schichten.marken);
 }
 
-const offen = { steht: false, prod: false, lager: false, vorkommen: false };
+const offen = { steht: false, prod: false, lager: false, vorkommen: false, engpass: false };
 function kuerze(liste, knopf, wer, n, wort) {
   const alle = [...liste.children];
   alle.forEach((li, i) => { li.hidden = !offen[wer] && i >= n; });
@@ -369,6 +415,7 @@ function tafel() {
     ol.appendChild(li);
   }
   kuerze(ol, $('#prod-mehr'), 'prod', 8, ['weiteres Produkt', 'weitere Produkte']);
+  engpaesse();
   $('#fuss').textContent = `Karte von ${uhr(geo.stand)}, Zahlen von ${uhr(live.stand)}${Object.keys(namen).length ? ' · Namen aus dem Satisfactory-Wiki' : ' · Namen wie im Spiel'}`;
   faerbe();
 }
@@ -440,7 +487,7 @@ function zeichneSpieler() {
 // Alle Namen, die im Plan vorkommen (intern englisch, angezeigt in der eingestellten Sprache)
 function alleNamen() {
   const n = new Set();
-  for (const m of geo.machines) { n.add(m.n); m.out.forEach((o) => n.add(o)); }
+  for (const m of geo.machines) { n.add(m.n); m.out.forEach((o) => n.add(o)); m.in.forEach((i) => n.add(i)); }
   for (const x of geo.nodes) n.add(x.t);
   for (const [name] of lager?.summe || []) n.add(name);
   for (const k of lager?.kisten || []) n.add(k.n);
@@ -450,12 +497,15 @@ function alleNamen() {
 function treffer(name) {
   const maschinen = [], kisten = [], vorkommen = [];
   geo.machines.forEach((m, i) => { if (m.n === name || m.out.includes(name)) maschinen.push(i); });
+  // Wird es nirgends hergestellt (Holz, Blätter), zeigt die Suche, wer es verbraucht
+  const verbraucher = !maschinen.length && !geo.nodes.some((x) => x.t === name);
+  if (verbraucher) geo.machines.forEach((m, i) => { if (m.in.includes(name)) maschinen.push(i); });
   lager?.kisten.forEach((k, i) => { if (k.n === name || k.inv.some(([n]) => n === name)) kisten.push(i); });
   geo.nodes.forEach((x, i) => { if (x.t === name) vorkommen.push(i); });
-  return { maschinen, kisten, vorkommen };
+  return { maschinen, kisten, vorkommen, verbraucher: verbraucher && maschinen.length > 0 };
 }
 const anzahl = (n, eins, viele) => `${fmt(n)} ${n === 1 ? eins : viele}`;
-function suche(zoomen) {
+function suche(zoomen, markieren = zoomen) {
   const q = $('#suche').value.trim().toLowerCase(), aus = $('#such-ergebnis');
   if (!q || !geo) { aus.hidden = true; markiereAlles(); return; }
   const namen = alleNamen();
@@ -463,28 +513,94 @@ function suche(zoomen) {
   const genau = namen.filter((n) => formen(n).includes(q));
   const gefunden = genau.length ? genau : namen.filter((n) => formen(n).some((f) => f.includes(q)));
   const t = { maschinen: [], kisten: [], vorkommen: [] };
-  for (const n of gefunden) { const x = treffer(n); for (const k in t) t[k].push(...x[k]); }
+  let nurVerbraucher = gefunden.length > 0;
+  for (const n of gefunden) { const x = treffer(n); for (const k in t) t[k].push(...x[k]); if (!x.verbraucher) nurVerbraucher = false; }
   for (const k in t) t[k] = [...new Set(t[k])];
   const teile = [];
-  if (t.maschinen.length) teile.push(anzahl(t.maschinen.length, 'Maschine', 'Maschinen'));
+  if (t.maschinen.length) teile.push(anzahl(t.maschinen.length, 'Maschine', 'Maschinen') + (nurVerbraucher ? (t.maschinen.length === 1 ? ' verbraucht es, keine stellt es her' : ' verbrauchen es, keine stellt es her') : ''));
   if (t.kisten.length) teile.push(anzahl(t.kisten.length, 'Behälter', 'Behälter'));
   if (t.vorkommen.length) teile.push(anzahl(t.vorkommen.length, 'Vorkommen', 'Vorkommen'));
   aus.hidden = false;
   aus.textContent = !gefunden.length ? 'Nichts gefunden'
     : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dtm).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dtm).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
-  if (zoomen) markiereAlles(t);
+  if (markieren) markiereAlles(t, zoomen);
 }
-function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; }
+function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; merkeAdresse(); }
 function fuelleVorschlaege() {
   const dl = $('#such-vorschlaege');
   dl.replaceChildren(...alleNamen().map(dt).sort((a, b) => a.localeCompare(b, 'de')).map((n) => Object.assign(document.createElement('option'), { value: n })));
 }
 $('#suche').addEventListener('input', () => suche(false));
-$('#suche').addEventListener('change', () => suche(true));
+$('#suche').addEventListener('change', () => { suche(true); merkeAdresse(); });
 $('#suche').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); suche(true); }
   if (e.key === 'Escape') { leereSuche(); markiereAlles(); }
 });
+
+/* ---------------------------------------------------------------- Engpässe (Planung: alle Maschinen auf 100 %) */
+const haeufigste = (liste, schluessel) => {
+  const n = new Map();
+  for (const x of liste) { const k = schluessel(x); n.set(k, (n.get(k) || [0, x])); n.get(k)[0]++; }
+  return [...n.values()].sort((a, b) => b[0] - a[0])[0]?.[1];
+};
+function engpaesse() {
+  const angebot = {}, bedarf = {}, hersteller = {}, foerderer = {};
+  for (const m of geo.machines) {
+    if (!m.r) continue;
+    for (const [o, v] of Object.entries(m.max)) { angebot[o] = (angebot[o] || 0) + v; (hersteller[o] ||= []).push(m); }
+    for (const [i, v] of Object.entries(m.inMax || {})) bedarf[i] = (bedarf[i] || 0) + v;
+  }
+  for (const e of geo.extractors) { angebot[e.r] = (angebot[e.r] || 0) + e.max; (foerderer[e.r] ||= []).push(e); }
+  const frei = {};
+  geo.nodes.forEach((n) => { if (!n.e) (frei[n.t] ||= []).push(n); });
+  const hub = geo.hub || { x: 0, y: 0 };
+  const zeilen = [];
+  for (const [item, b] of Object.entries(bedarf)) {
+    const fehlt = b - (angebot[item] || 0);
+    if (fehlt < 0.5) continue;
+    const z = { item, b, a: angebot[item] || 0, fehlt, anteil: fehlt / b };
+    const vorbild = hersteller[item] && haeufigste(hersteller[item], (m) => `${m.n}|${m.r}`);
+    const quelle = foerderer[item] && haeufigste(foerderer[item], (e) => e.n);
+    if (vorbild) {
+      z.mehr = Math.ceil(fehlt / vorbild.max[item] - 0.01);
+      z.typ = vorbild.n;
+      z.je = vorbild.max[item];
+      z.dafuer = Object.entries(vorbild.inMax || {}).map(([i, v]) => [i, v * z.mehr]);
+    } else if (quelle || geo.nodes.some((n) => n.t === item)) {
+      z.roh = true;
+      if (quelle) { z.typ = quelle.n; z.je = quelle.max; z.mehr = Math.ceil(fehlt / quelle.max - 0.01); }
+      const f = (frei[item] || []).map((n) => ({ ...n, ab: Math.hypot(n.x - hub.x, n.y - hub.y) })).sort((a, b) => a.ab - b.ab);
+      z.frei = f;
+    } else z.vonHand = true; // nirgends hergestellt: Blätter, Holz … kommen von Hand oder aus dem Lager
+    zeilen.push(z);
+  }
+  // Herstellbares zuerst, nach Anteil, der fehlt; was nur von Hand kommt, ans Ende
+  zeilen.sort((x, y) => (!!x.vonHand - !!y.vonHand) || (y.anteil - x.anteil));
+
+  const liste = $('#engpass-liste');
+  liste.replaceChildren();
+  for (const z of zeilen) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.innerHTML = '<span></span><small></small>';
+    b.firstChild.textContent = dtm(z.item);
+    const ico = iconImg(z.item);
+    if (ico) b.firstChild.prepend(ico);
+    b.lastChild.textContent = z.vonHand ? 'nicht hergestellt' : z.mehr ? `+${stueckzahl(z.mehr, z.typ)}` : 'neues Vorkommen';
+    b.title = `${dtm(z.item)} im Plan zeigen`;
+    b.addEventListener('click', () => { $('#suche').value = dtm(z.item); suche(true); });
+    const p = document.createElement('p');
+    p.className = 'engpass-detail';
+    let text = `${fmt(z.b)} / min gebraucht, ${fmt(z.a)} möglich.`;
+    if (z.dafuer?.length) text += ` Die zusätzlichen Maschinen brauchen ${z.dafuer.map(([i, v]) => `${fmt(v)} ${dtm(i)}`).join(' und ')} pro Minute.`;
+    else if (z.typ && z.je) text += ` Je ${dt(z.typ)} ${fmt(z.je)} / min.`;
+    if (z.roh) text += z.frei?.length ? ` Frei: ${z.frei.length} ${z.frei.length === 1 ? 'Vorkommen' : 'Vorkommen'}, das nächste ${REINHEIT[z.frei[0].p] || z.frei[0].p} und ${fmt(z.frei[0].ab)} m vom HUB.` : ' Rund um die Fabrik ist kein Vorkommen mehr frei.';
+    if (z.vonHand) text += ' Kommt von Hand oder aus dem Lager.';
+    p.textContent = text;
+    li.append(b, p); liste.appendChild(li);
+  }
+  $('#engpass-leer').hidden = zeilen.length > 0;
+  kuerze(liste, $('#engpass-mehr'), 'engpass', 4, ['weiterer Engpass', 'weitere Engpässe']);
+}
 
 /* ---------------------------------------------------------------- Freie Vorkommen */
 function vorkommenTafel() {
@@ -576,7 +692,9 @@ if (matchMedia('(max-width: 860px)').matches) $('#ebenen').open = false;
 try { icons = await lade('icons/index.json'); } catch { icons = {}; }
 try { namen = await lade('namen.json'); } catch { namen = {}; }
 await aktualisiere(true);
-ladeLager();
+await ladeLager();
+leseAdresse();
+adresseBereit = true;
 setInterval(ladeLager, 60_000);
 setInterval(() => aktualisiere(false), 30_000);
 ladeZuege();

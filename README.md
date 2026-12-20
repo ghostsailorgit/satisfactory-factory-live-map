@@ -14,6 +14,7 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
   - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
 - **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
+- **Engpässe:** Was fehlt, wenn alle Maschinen voll laufen, mit einem konkreten Vorschlag: „Eisenbarren: +29 Schmelzereien, die brauchen 870 Eisenerz pro Minute“. Bei Rohstoffen nennt die Seite das nächste freie Vorkommen.
 - **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
@@ -21,6 +22,7 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
 - **Deutsche Namen:** Gegenstände, Maschinen und Rohstoffe heißen wie in der deutschen Spielfassung (siehe [Namen](#namen)).
 - **Suche:** Ein Gegenstand, eine Maschine oder ein Rohstoff, auf Deutsch oder Englisch. Der Plan zeigt, welche Maschinen ihn herstellen, in welchen Behältern er liegt und wo es Vorkommen gibt. Ein Klick auf ein Produkt in der Liste macht dasselbe.
 - **Freie Vorkommen:** Welche Rohstoffe rund um die Fabrik noch frei sind, nach Reinheit und Entfernung zum HUB. Ein Klick zeigt sie im Plan.
+- **Teilbare Links:** Die Adresse merkt sich Ausschnitt, Suche und Ansicht. „Diesen Ausschnitt teilen“ kopiert den Link, am Handy öffnet sich das Teilen-Menü.
 - **Spieler:** Wer online ist, steht live mit Blickrichtung auf der Karte. Wer offline ist, erscheint blass dort, wo er sich ausgeloggt hat.
 
 | Produktionsketten | Handy |

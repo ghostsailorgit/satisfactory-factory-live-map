@@ -240,6 +240,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 #strom-spitze { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
 .hinweis { margin: 8px 0 0; font-size: 14px; color: var(--leise); }
 .hinweis.warn { color: var(--warn); }
+.engpass button { padding-bottom: 2px; }
+.engpass small { color: var(--warn); }
+.engpass-detail { margin: 0 2px 9px; font-size: 13px; line-height: 1.4; color: var(--leise); }
 
 .zaehler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .zaehler div { display: flex; flex-direction: column; }
