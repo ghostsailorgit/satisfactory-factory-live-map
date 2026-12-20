@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Werkplan · Satisfactory</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="werk">
+  <section class="plan" aria-label="Lageplan der Fabrik">
+    <svg id="karte" role="img" aria-label="Lageplan: Bänder, Stromleitungen, Maschinen"></svg>
+    <div id="fluss-rahmen" hidden><svg id="fluss" role="img" aria-label="Produktionsketten: was woraus entsteht, Menge pro Minute"></svg></div>
+    <div class="ansicht" role="tablist" aria-label="Ansicht">
+      <button type="button" role="tab" aria-selected="true" data-ansicht="karte">Lageplan</button>
+      <button type="button" role="tab" aria-selected="false" data-ansicht="fluss">Produktionsketten</button>
+    </div>
+    <div class="plan-werkzeug nur-karte">
+      <button type="button" data-zoom="1" aria-label="Hineinzoomen">+</button>
+      <button type="button" data-zoom="-1" aria-label="Herauszoomen">−</button>
+      <button type="button" data-ganz>Ganze Fabrik</button>
+    </div>
+    <details class="ebenen nur-karte" id="ebenen" open>
+      <summary>Ebenen</summary>
+      <label><input type="checkbox" data-ebene="baender" checked><i class="k k-band"></i>Bänder</label>
+      <label><input type="checkbox" data-ebene="strom" checked><i class="k k-strom"></i>Stromleitungen</label>
+      <label><input type="checkbox" data-ebene="maschinen" checked><i class="k k-voll"></i>Maschinen</label>
+      <label><input type="checkbox" data-ebene="rohstoffe" checked><i class="k k-roh"></i>Vorkommen</label>
+      <label><input type="checkbox" data-ebene="bahn" checked><i class="k k-zug"></i>Züge</label>
+    </details>
+    <div class="massstab nur-karte"><span id="massstab-strich"></span><b id="massstab-text"></b></div>
+    <div id="tipp" role="tooltip" hidden></div>
+  </section>
+
+  <aside class="tafel">
+    <header class="kopf">
+      <h1 id="welt">Satisfactory</h1>
+      <p id="zustand" class="zustand">Lade …</p>
+    </header>
+
+    <section class="block" aria-labelledby="h-strom">
+      <h2 id="h-strom">Strom</h2>
+      <p class="gross"><b id="strom-verbrauch">–</b><span> von </span><b id="strom-kap">–</b><span> MW</span></p>
+      <div class="strom-balken" aria-hidden="true"><span id="strom-ist"></span><i id="strom-spitze"></i></div>
+      <p id="strom-hinweis" class="hinweis"></p>
+    </section>
+
+    <section class="block" aria-labelledby="h-prod">
+      <h2 id="h-prod">Produktion pro Minute</h2>
+      <ol id="prod-liste" class="prod"></ol>
+      <button type="button" class="mehr" id="prod-mehr" hidden></button>
+    </section>
+
+    <section class="block" aria-labelledby="h-zuege">
+      <h2 id="h-zuege">Züge</h2>
+      <ul id="zug-liste" class="liste"></ul>
+      <p id="zug-leer" class="hinweis" hidden>Im Spielstand fährt noch kein Zug. Sobald einer unterwegs ist, erscheint er hier und auf dem Lageplan – alle 10 Sekunden neu.</p>
+    </section>
+
+    <section class="block" aria-labelledby="h-maschinen">
+      <h2 id="h-maschinen">Maschinen</h2>
+      <div class="zaehler">
+        <div><b id="n-voll">–</b><span><i class="k k-voll"></i>voll</span></div>
+        <div><b id="n-teil">–</b><span><i class="k k-teil"></i>gedrosselt</span></div>
+        <div><b id="n-steht">–</b><span><i class="k k-steht"></i>steht</span></div>
+      </div>
+      <ul id="steht-liste" class="liste"></ul>
+      <button type="button" class="mehr" id="steht-mehr" hidden></button>
+    </section>
+
+    <footer class="fuss" id="fuss"></footer>
+  </aside>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

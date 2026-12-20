@@ -1,0 +1,9 @@
+# Beispiel: Werkplan ins Netz eines bestehenden Monitoring-Stacks hängen, damit PROM_URL=http://prometheus:9090 erreichbar ist.
+# Als compose.override.yml kopieren und den Netznamen anpassen.
+services:
+  werkplan:
+    networks: [monitoring]
+networks:
+  monitoring:
+    name: monitoring_monitoring
+    external: true

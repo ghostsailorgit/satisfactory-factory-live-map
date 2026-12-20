@@ -1,0 +1,65 @@
+# Werkplan
+
+Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, live vom Dedicated Server.
+
+*A live site plan and production-chain view for a Satisfactory dedicated server, drawn from the factory's own belts, cables and machines. German UI.*
+
+![Lageplan](docs/lageplan.png)
+
+## Was die Seite zeigt
+
+- **Lageplan:** Bänder, Stromleitungen, Gleise und Maschinen, gezeichnet aus den Koordinaten im Spielstand. Es gibt kein Kartenbild aus dem Spiel, die Maschinen haben ihre echte Größe und Ausrichtung.
+  - Ein Rahmen zeigt den Zustand jeder Maschine: läuft voll, gedrosselt oder steht.
+  - Zoomen geht mit Mausrad oder zwei Fingern.
+  - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
+- **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.
+- **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
+- **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
+- **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
+- **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
+
+| Produktionsketten | Handy |
+|---|---|
+| ![Produktionsketten](docs/produktionsketten.png) | ![Handy](docs/handy.png) |
+
+## Voraussetzungen
+
+- Ein Satisfactory-Dedicated-Server mit der Mod [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (FRM). Deren Web-Server muss laufen, Standard-Port 8080.
+- Docker mit Compose.
+- Optional: Prometheus mit [ficsit-remote-monitoring-companion](https://github.com/featheredtoast/satisfactory-monitoring). Dann kommen die laufenden Werte von dort, und der Spielserver wird seltener abgefragt.
+
+## Start
+
+```bash
+cp .env.example .env            # FRM_URL eintragen
+docker compose up -d
+```
+
+Danach ist die Seite unter `http://<host>:8095` erreichbar.
+
+Hängt Prometheus in einem anderen Compose-Netz, kopierst du `compose.override.example.yml` nach `compose.override.yml`, passt den Netznamen an und setzt `PROM_URL=http://prometheus:9090`.
+
+## Wie oft der Spielserver gefragt wird
+
+FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
+
+| Daten | FRM-Endpunkte | Abstand |
+|---|---|---|
+| Geometrie | getFactory, getGenerators, getExtractor, getBelts, getCables, getTrainRails, getTrainStation, getResourceNode, getHUBTerminal | `GEO_INTERVAL`, Standard 30 min |
+| Laufende Werte | aus Prometheus, oder ohne `PROM_URL` getPower, getProdStats, getFactory, getExtractor, getSessionInfo, getPlayer | `LIVE_INTERVAL`, Standard 30 s |
+| Züge | getTrains | `TRAIN_INTERVAL`, Standard 10 s |
+
+Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json` und `zuege.json` mit wenigen KB.
+
+## Aufbau
+
+- `sammler.py`: Holt die Daten, rechnet sie auf Meter um, berechnet die Produktionsketten und liefert Seite und JSON aus. Es nutzt nur die Python-Standardbibliothek.
+- `site/`: Reines HTML, CSS und JavaScript ohne Build-Schritt und ohne Bibliotheken.
+  - `app.js`: Lageplan als SVG, Tafel und Züge.
+  - `fluss.js`: Sankey-Layout.
+- Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
+- Die Gegenstände tragen die englischen Namen, wie FRM sie liefert.
+
+## Rechtliches
+
+Satisfactory ist eine Marke von Coffee Stain Studios. Dieses Projekt ist ein Fan-Werkzeug, steht in keiner Verbindung zu Coffee Stain und enthält keine Grafiken aus dem Spiel.

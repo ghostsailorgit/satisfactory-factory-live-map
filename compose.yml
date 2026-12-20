@@ -1,0 +1,25 @@
+# Werkplan – Lageplan und Produktionsketten für einen Satisfactory-Dedicated-Server.
+# Einstellungen in .env (Vorlage: .env.example). Start: docker compose up -d
+services:
+  werkplan:
+    image: python:3.13-alpine
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    command: ["python", "-u", "/srv/sammler.py"]
+    environment:
+      FRM_URL: ${FRM_URL:?FRM_URL in .env setzen, z. B. http://192.168.1.20:8080}
+      PROM_URL: ${PROM_URL:-}
+      GEO_INTERVAL: ${GEO_INTERVAL:-1800}
+      LIVE_INTERVAL: ${LIVE_INTERVAL:-30}
+      TRAIN_INTERVAL: ${TRAIN_INTERVAL:-10}
+    volumes:
+      - ./sammler.py:/srv/sammler.py:ro
+      - ./site:/srv/site:ro
+    tmpfs:
+      - /data:uid=1000,gid=1000,size=32m
+    ports:
+      - "${WERKPLAN_PORT:-8095}:8080"
