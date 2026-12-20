@@ -70,9 +70,26 @@ python3 icons-einlesen.py /pfad/zu/bildern
 
 Das Skript ordnet die Bilder über den Dateinamen zu. Es versteht sowohl Anzeigenamen als auch die internen Klassennamen des Spiels, etwa `Iron Plate.png`, `IconDesc_IronPlates_256.png`, `Desc_IronPlate_C.png` oder `desc-ironplate-c_64.png`. Am Ende meldet es, welche Bilder noch fehlen.
 
+### Icons und Namen aus dem eigenen Spiel
+
+Wer Satisfactory installiert hat, kann alle Icons und die offiziellen Namen direkt aus den Spieldateien holen. Das ist vollständiger als jede Sammlung im Netz und immer auf dem Stand der eigenen Spielversion:
+
+```bash
+werkzeuge/spiel-icons/einlesen.sh /pfad/zu/Satisfactory de
+```
+
+- Gebraucht werden nur zwei Ordner der Windows-Installation: `FactoryGame/Content/Paks` und `CommunityResources`. Ein Linux-Server liefert keine Bilder, nur leere Platzhalter.
+- Das Skript liest die Liste aller Gegenstände und Gebäude aus `CommunityResources/Docs`. Dann holt es mit [CUE4Parse](https://github.com/FabianFG/CUE4Parse) die passenden Texturen aus den Paks, als PNG mit 128 px.
+- Gebaut und ausgeführt wird im offiziellen .NET-SDK-Container, also braucht es nur Docker. Beim ersten Lauf lädt CUE4Parse die Oodle-Bibliothek zum Entpacken nach.
+- Icons und Namen landen in `cache/`. Sie gehen dort den automatisch geladenen vor. Die offiziellen Namen ersetzen auch die aus dem Wiki.
+- Die Sprache ist das Kürzel einer Datei in `CommunityResources/Docs`, etwa `de`, `fr` oder `es` (für `es-ES`).
+- Stimmt nach einem großen Spiel-Update die Engine-Version nicht mehr, hilft `UE_VERSION=GAME_UE5_7` vor dem Aufruf.
+
 ## Namen
 
 FRM liefert alle Namen auf Englisch. Der Sammler übersetzt sie einmal über das [Satisfactory-Wiki](https://satisfactory.fandom.com) und speichert sie in `cache/`. Er nimmt dafür den Sprachverweis der englischen Wiki-Seite. Fehlt der, sucht er die Seite im Wiki der Zielsprache, die zur englischen Seite gehört. Wo das Wiki keinen Namen kennt, bleibt der englische Spielname stehen.
+
+Genauer sind die offiziellen Namen aus dem Spiel selbst, siehe [Icons und Namen aus dem eigenen Spiel](#icons-und-namen-aus-dem-eigenen-spiel).
 
 | Einstellung | Bedeutung |
 |---|---|
@@ -98,6 +115,7 @@ Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten
   - `app.js`: Lageplan als SVG, Tafel, Lager, Züge und Spieler.
   - `fluss.js`: Sankey-Layout.
 - Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
+- `werkzeuge/spiel-icons/`: Holt Icons und Namen aus einer Spielinstallation (C# mit CUE4Parse, läuft im Docker-Container).
 - `cache/`: Automatisch geladene Icons und übersetzte Namen. Der Ordner ist nicht im Repo.
 
 ## Andere Projekte
