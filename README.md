@@ -14,6 +14,7 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
 - **Lageplan:** Bänder, Stromleitungen, Gleise und Maschinen, gezeichnet aus den Koordinaten im Spielstand. Es gibt kein Kartenbild aus dem Spiel, die Maschinen haben ihre echte Größe und Ausrichtung.
   - Ein Rahmen zeigt den Zustand jeder Maschine: läuft voll, gedrosselt oder steht.
   - Zoomen geht mit Mausrad oder zwei Fingern.
+  - Details zu Maschine, Kiste oder Kraftwerk zeigt das Darüberfahren mit der Maus, am Handy ein kurzer Tipp. Ein Tipp ins Leere schließt den Kasten.
   - Der Schalter **Spielkarte** legt die Weltkarte aus dem Spiel darunter. Mit ihr lässt sich bis zur ganzen Welt herauszoomen. Die Karte kommt aus der eigenen Installation (siehe [Icons, Namen und Karte aus dem eigenen Spiel](#icons-namen-und-karte-aus-dem-eigenen-spiel)). Ohne sie bleibt der Schalter verborgen.
   - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
 - **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.

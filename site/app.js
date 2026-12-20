@@ -271,13 +271,18 @@ function zoom(faktor, px = svg.clientWidth / 2, py = svg.clientHeight / 2) {
 svg.addEventListener('wheel', (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(e.deltaY > 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 const zeiger = new Map();
 let pinchAbstand = 0;
+// Antippen (kurz, ohne Verschieben) zeigt die Details wie das Darüberfahren mit der Maus – am Handy gibt es kein Darüberfahren
+let antippen = null;
 svg.addEventListener('pointerdown', (e) => {
+  antippen = zeiger.size ? null : { target: e.target, x: e.clientX, y: e.clientY, t: performance.now() };
+  if (zeiger.size) $('#tipp').hidden = true; // zweiter Finger: Zoomen
   e.preventDefault(); getSelection()?.removeAllRanges(); // markierter Text würde sonst als Ziehen-und-Ablegen das Verschieben abbrechen
   if (folgeZug) { folgeZug = null; zeichneZuege(); } svg.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, e); svg.classList.add('zieht'); });
 svg.addEventListener('pointermove', (e) => {
   if (!zeiger.has(e.pointerId)) return tippZeigen(e);
   const alt = zeiger.get(e.pointerId);
   zeiger.set(e.pointerId, e);
+  if (antippen && Math.hypot(e.clientX - antippen.x, e.clientY - antippen.y) > 8) { antippen = null; $('#tipp').hidden = true; }
   if (zeiger.size === 1) {
     const s = vb.w / svg.clientWidth;
     setze({ ...vb, x: vb.x - (e.clientX - alt.clientX) * s, y: vb.y - (e.clientY - alt.clientY) * s });
@@ -290,9 +295,26 @@ svg.addEventListener('pointermove', (e) => {
   }
 });
 const los = (e) => { zeiger.delete(e.pointerId); pinchAbstand = 0; if (!zeiger.size) svg.classList.remove('zieht'); };
-svg.addEventListener('pointerup', los);
+// Ein Finger trifft kleine Symbole selten genau: vom Berührpunkt aus im Umkreis von 18 px nach dem nächsten Objekt mit Details suchen.
+// Nicht dem Ziel des Browsers trauen, der verschiebt Fingertipps gern auf ein größeres Nachbarobjekt (Kiste statt Kraftwerk).
+const hatDetails = (t) => t && (t.dataset?.i != null || t.dataset?.k != null || t.closest?.('[data-tipp]'));
+function unterDemFinger(x, y, fallback) {
+  for (const r of [0, 6, 12, 18]) for (let w = 0; w < (r ? 8 : 1); w++) {
+    const t = document.elementFromPoint(x + r * Math.cos(w * Math.PI / 4), y + r * Math.sin(w * Math.PI / 4));
+    if (svg.contains(t) && hatDetails(t)) return t;
+  }
+  return fallback;
+}
+svg.addEventListener('pointerup', (e) => {
+  if (antippen && zeiger.size === 1 && performance.now() - antippen.t < 600) {
+    const target = e.pointerType === 'mouse' ? antippen.target : unterDemFinger(e.clientX, e.clientY, antippen.target);
+    tippZeigen({ target, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
+  }
+  antippen = null;
+  los(e);
+});
 svg.addEventListener('pointercancel', los);
-svg.addEventListener('pointerleave', () => { $('#tipp').hidden = true; });
+svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') $('#tipp').hidden = true; }); // Finger heben löst auch „leave“ aus
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoom(b.dataset.zoom > 0 ? 1 / 1.5 : 1.5)));
 $('[data-ganz]').addEventListener('click', () => { leereSuche(); markiereAlles(); ganz(); });
 document.querySelectorAll('[data-ebene]').forEach((c) => c.addEventListener('change', () => schichten[c.dataset.ebene]?.classList.toggle('aus', !c.checked)));
@@ -326,10 +348,11 @@ function tippZeigen(e) {
   } else if (t.dataset?.k != null) {
     const k = lager.kisten[+t.dataset.k];
     titel = dt(k.n);
-    text = `${k.belegt} von ${k.slots} Plätzen belegt` + k.inv.map(([n, a]) => {
+    const zeigen = k.inv.length > 12 ? 10 : k.inv.length; // lange Listen kürzen, sonst passt der Kasten am Handy nicht auf den Schirm
+    text = `${k.belegt} von ${k.slots} Plätzen belegt` + k.inv.slice(0, zeigen).map(([n, a]) => {
       const u = iconUrl(n);
       return `<br>${u ? `<img class="ico" src="${esc(u)}" alt="">` : ''}${esc(dtm(n))}: ${fmt(a)}`;
-    }).join('');
+    }).join('') + (zeigen < k.inv.length ? `<br><span>und ${k.inv.length - zeigen} weitere</span>` : '');
   } else if (t.closest?.('[data-tipp]')) {
     [titel, text] = t.closest('[data-tipp]').dataset.tipp.split('|');
     text = esc(text);
@@ -340,10 +363,11 @@ function tippZeigen(e) {
   const ico = t.dataset?.i != null ? iconImg(geo.machines[+t.dataset.i].out[0] || geo.machines[+t.dataset.i].n, 'ico gross') : quelle ? iconImg(quelle, 'ico gross') : null;
   if (ico) tipp.querySelector('b').prepend(ico);
   const r = svg.getBoundingClientRect();
-  const x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
   tipp.hidden = false;
-  tipp.style.left = `${Math.min(x, r.width - tipp.offsetWidth - 8)}px`;
-  tipp.style.top = `${Math.min(y, r.height - tipp.offsetHeight - 8)}px`;
+  // Mit dem Finger: über die Stelle, damit der Finger den Kasten nicht verdeckt
+  const x = e.clientX - r.left + 14, y = e.pointerType === 'touch' ? e.clientY - r.top - tipp.offsetHeight - 24 : e.clientY - r.top + 14;
+  tipp.style.left = `${Math.max(8, Math.min(x, r.width - tipp.offsetWidth - 8))}px`;
+  tipp.style.top = `${Math.max(8, Math.min(y < 8 ? e.clientY - r.top + 24 : y, r.height - tipp.offsetHeight - 8))}px`;
 }
 
 /* ---------------------------------------------------------------- Tafel */
