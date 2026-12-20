@@ -1,5 +1,6 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneFluss } from './fluss.js';
+import { zeichneKette, endprodukte } from './ketten.js';
 import { mehrzahl } from './sprache.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -213,6 +214,7 @@ function merkeAdresse() {
     const q = $('#suche').value.trim();
     if (q) p.set('suche', q);
     if (ansicht === 'fluss') p.set('ansicht', 'fluss');
+    if (ansicht === 'fluss' && gewaehlteKette) p.set('kette', gewaehlteKette);
     if (reiter !== 'lage') p.set('tafel', reiter);
     if (mitKarte) p.set('karte', 'spiel');
     history.replaceState(null, '', `#${p.toString()}`);
@@ -226,6 +228,7 @@ function leseAdresse() {
     setze({ x: ort[0] - ort[2] / 2, y: ort[1] - h / 2, w: ort[2], h });
   }
   if (p.get('suche')) { $('#suche').value = p.get('suche'); suche(!ort[2], true); } // mit Ausschnitt: markieren, aber nicht wegzoomen
+  if (p.get('kette')) gewaehlteKette = p.get('kette');
   if (p.get('ansicht') === 'fluss') $('[data-ansicht=fluss]').click();
   if (p.get('karte') === 'spiel') schaltKarte(true);
   const r = p.get('tafel') || (REITER.includes(location.hash.slice(1)) ? location.hash.slice(1) : null); // auch alte Links wie #ziele
@@ -327,7 +330,71 @@ window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fl
 
 /* ---------------------------------------------------------------- Ansicht: Lageplan oder Produktionsketten */
 let ansicht = 'karte';
-const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, iconUrl, dtm, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
+// Ketten pro Endprodukt; „Alles“ zeigt das große Flussdiagramm. Wasser nur auf Wunsch, es würde sonst alles überragen.
+let gewaehlteKette = null, mitWasser = false;
+try { mitWasser = localStorage.getItem('werkplan-wasser') === '1'; } catch { /* privat surfen */ }
+const kettenMangel = (n) => { const p = live?.products?.[n]; return p && p.cons - p.prod > 1 ? p.cons - p.prod : 0; };
+function maschinenText(name) {
+  const m = geo?.machines.filter((x) => x.r && x.out[0] === name) || [];
+  if (m.length) return stueckzahl(m.length, m[0].n);
+  const e = geo?.extractors.filter((x) => x.r === name) || [];
+  return e.length ? stueckzahl(e.length, e[0].n) : '';
+}
+function fluss() {
+  if (!live) return;
+  const kette = live.kette || [];
+  const ende = endprodukte(kette, mitWasser);
+  if (gewaehlteKette !== 'alles' && !ende.some((e) => e.n === gewaehlteKette)) gewaehlteKette = ende[0]?.n || 'alles';
+  // Auswahl
+  const wahl = $('#ketten-wahl');
+  wahl.replaceChildren();
+  const knopf = (wert, text, icon, fehlt) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(wert === gewaehlteKette));
+    const i = icon && iconImg(icon);
+    if (i) b.appendChild(i);
+    b.append(text);
+    if (fehlt) { const p = document.createElement('span'); p.className = 'punkt'; p.title = 'In dieser Kette fehlt etwas'; b.appendChild(p); b.setAttribute('aria-label', `${text}, in dieser Kette fehlt etwas`); }
+    b.addEventListener('click', () => { gewaehlteKette = wert; fluss(); merkeAdresse(); });
+    wahl.appendChild(b);
+  };
+  for (const e of ende) {
+    const sub = new Set([e.n]);
+    for (let neu = true; neu;) { neu = false; for (const [a, b] of e.links) if (sub.has(b) && !sub.has(a)) { sub.add(a); neu = true; } }
+    knopf(e.n, dtm(e.n), e.n, [...sub].some(kettenMangel));
+  }
+  knopf('alles', 'Alles');
+  $('#wasser').setAttribute('aria-checked', String(mitWasser));
+  // Inhalt
+  const alles = gewaehlteKette === 'alles';
+  $('#fluss').toggleAttribute('hidden', !alles); $('#ketten').hidden = alles; // SVG kennt .hidden nicht, nur das Attribut
+  const ohneWasser = mitWasser ? kette : kette.filter(([a]) => a !== 'Water');
+  if (alles) {
+    zeichneFluss($('#fluss'), ohneWasser, live.products, iconUrl, dtm, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 150); // am Handy breiter als der Schirm: seitlich wischen
+  } else {
+    zeichneKette(gewaehlteKette, kette, live.products, mitWasser, $('#ketten'), {
+      dt, dtm, fmt, iconUrl, maschinenText, mangel: kettenMangel,
+      aufKarte: (n) => { $('[data-ansicht=karte]').click(); zeigeImPlan(n); },
+    });
+  }
+  // Strom: Brennstoff gehört zu den Kraftwerken, hier nur als Satz
+  const strom = ohneWasser.filter(([, b, v]) => b === 'Kraftwerke' && v > 0.05);
+  const satz = $('#ketten-strom');
+  satz.replaceChildren();
+  if (strom.length && !alles) {
+    const teile = strom.map(([a, , v]) => `${fmt(v, v < 10 ? 1 : 0)}${a === 'Water' ? ' m³' : ''} ${dtm(a)}`);
+    satz.append(`Für Strom gehen außerdem ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]} pro Minute in die Kraftwerke. `);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'wort'; b.textContent = 'Kraftwerke ansehen';
+    b.addEventListener('click', () => zeigeReiter('anlagen', true));
+    satz.appendChild(b);
+  }
+}
+$('#wasser').addEventListener('click', () => {
+  mitWasser = !mitWasser;
+  try { localStorage.setItem('werkplan-wasser', mitWasser ? '1' : '0'); } catch { /* privat surfen */ }
+  fluss();
+});
 document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('click', () => {
   ansicht = b.dataset.ansicht;
   document.querySelectorAll('[data-ansicht]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));

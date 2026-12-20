@@ -94,7 +94,7 @@ export function zeichneFluss(svg, kette, produkte, iconUrl, anzeige, breite, hoe
     if (ico) el('image', { href: ico, x: rechts ? n.x - 34 : n.x + knotenB + 6, y: n.y + n.h / 2 - 13, width: 26, height: 26 }, g);
     const ty = n.y + n.h / 2;
     el('text', { x: tx, y: ty - 2, 'text-anchor': anker, class: 'fluss-name' }, g).textContent = anzeige(n.name);
-    el('text', { x: tx, y: ty + 15, 'text-anchor': anker, class: 'fluss-menge' }, g).textContent = `${fmt(n.wert)} / min`;
+    el('text', { x: tx, y: ty + 15, 'text-anchor': anker, class: 'fluss-menge' }, g).textContent = `${fmt(produkte[n.name]?.prod > 0 ? produkte[n.name].prod : n.wert)} / min`; // hergestellte Menge, nicht die Summe der Zutaten
     if (mangel(n)) el('text', { x: tx, y: ty + 31, 'text-anchor': anker, class: 'fluss-mangel' }, g).textContent = `${fmt(mangel(n))} / min zu wenig`;
     // Hervorheben: alles, was in diesen Knoten fließt und aus ihm heraus
     const kette = new Set();

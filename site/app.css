@@ -132,7 +132,8 @@ button, input { font: inherit; color: inherit; }
 /* Spielkarte: abgedunkelt, damit Bänder, Maschinen und Ringe darauf lesbar bleiben */
 .spielkarte { filter: brightness(.5) saturate(.75); }
 #karte.mit-karte .r100 { display: none; }
-.schalter { position: absolute; top: 14px; right: 14px; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px;
+#spielkarte { position: absolute; top: 14px; right: 14px; }
+.schalter { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px;
   border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); color: var(--leise); cursor: pointer; font-weight: 500; }
 .schalter[hidden] { display: none; }
 .schalter .kurz { display: none; }
@@ -196,6 +197,45 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .plan.zeigt-fluss .nur-karte, .plan.zeigt-fluss #karte { display: none; }
 #fluss-rahmen { position: absolute; inset: 0; overflow: auto; padding: 64px 0 12px; }
 #fluss { display: block; }
+#fluss[hidden] { display: none; }
+
+/* Ketten pro Endprodukt */
+.ketten-kopf { display: flex; align-items: flex-start; gap: 12px; padding: 10px 24px 20px; }
+.ketten-wahl { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.ketten-wahl button { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border: 1px solid var(--linie); border-radius: 8px;
+  background: var(--flaeche); color: var(--leise); font-weight: 500; cursor: pointer; }
+.ketten-wahl button:has(img) { padding-left: 8px; }
+.ketten-wahl button:hover { color: var(--text); }
+.ketten-wahl button[aria-pressed="true"] { color: var(--text); border-color: var(--ficsit); }
+.ketten-wahl button:focus-visible, .kette-karte:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2px; }
+.ketten-wahl img { width: 22px; height: 22px; margin: 0; }
+.ketten-wahl .punkt { width: 7px; height: 7px; border-radius: 50%; background: var(--krit); }
+.ketten { padding: 0 24px; }
+.kette-bahn { position: relative; display: flex; align-items: center; gap: 44px; width: max-content; padding: 20px 0; }
+.kette-stufe { display: flex; flex-direction: column; gap: 14px; }
+.kette-bahn.schmal { display: block; width: auto; padding: 0; }
+.kette-bahn.schmal .kette-stufe { gap: 10px; }
+.kette-karte { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 196px; padding: 10px 12px 11px;
+  border: 1px solid var(--linie); border-left: 3px solid var(--linie); border-radius: 8px; background: var(--flaeche); color: var(--text); text-align: left; cursor: pointer; }
+.kette-bahn.schmal .kette-karte { width: 100%; }
+.kette-karte:hover { border-color: var(--leise); }
+.kette-karte.roh { border-left-color: var(--roh); }
+.kette-karte.mangel { border-left-color: var(--krit); }
+.kette-karte.ziel { border-color: var(--ficsit); }
+.kk-name { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; font: 600 17px/1.15 "Barlow Condensed", sans-serif; }
+.kk-name img { width: 30px; height: 30px; flex: 0 0 auto; }
+.kk-menge { font: 600 22px/1.2 "Barlow Condensed", sans-serif; font-variant-numeric: tabular-nums; }
+.kk-menge small { font-size: 14px; font-weight: 500; color: var(--leise); }
+.kk-zeile { font-size: 13px; color: var(--leise); }
+.kk-zeile.fehlt { color: var(--krit); }
+.kk-zeile.lager { color: var(--gut); }
+.kk-rein { margin-top: 4px; }
+.kette-linien { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.kette-linien path { fill: none; stroke: var(--band); opacity: .55; }
+.kette-linien path.knapp { stroke: var(--krit); opacity: .8; }
+.kette-linien text { fill: var(--leise); font: 500 12px Barlow, sans-serif; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--grund); stroke-width: 4px; stroke-linejoin: round; }
+.ketten-strom { margin: 22px 24px 0; max-width: 70ch; color: var(--leise); font-size: 14px; }
+.ketten-strom:empty { display: none; }
 .fluss-band { opacity: .38; transition: opacity .15s; }
 .fluss-band.an { opacity: .85; }
 .fluss-band.aus2 { opacity: .08; }
@@ -353,7 +393,10 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
   .plan-werkzeug { right: 14px; }
   #suche { width: auto; flex: 1; min-width: 0; font-size: 16px; } /* 16px: iOS zoomt sonst beim Tippen */
   .ansicht button { padding: 0 9px; }
-  .schalter { gap: 7px; padding: 0 10px; } /* neben „Lageplan | Produktionsketten“ passt nur „Karte“ */
+  #spielkarte { gap: 7px; padding: 0 10px; } /* neben „Lageplan | Produktionsketten“ passt nur „Karte“ */
+  .ketten-kopf { flex-direction: column; padding: 10px 16px 16px; }
+  .ketten { padding: 0 16px; }
+  .ketten-strom { margin: 18px 16px 0; }
   .schalter .lang { display: none; }
   .schalter .kurz { display: inline; }
 }

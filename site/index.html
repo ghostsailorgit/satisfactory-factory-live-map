@@ -10,7 +10,15 @@
 <main class="werk">
   <section class="plan" aria-label="Lageplan der Fabrik">
     <svg id="karte" role="img" aria-label="Lageplan: Bänder, Stromleitungen, Maschinen"></svg>
-    <div id="fluss-rahmen" hidden><svg id="fluss" role="img" aria-label="Produktionsketten: was woraus entsteht, Menge pro Minute"></svg></div>
+    <div id="fluss-rahmen" hidden>
+      <div class="ketten-kopf">
+        <div id="ketten-wahl" class="ketten-wahl" role="group" aria-label="Endprodukt wählen"></div>
+        <button type="button" id="wasser" class="schalter" role="switch" aria-checked="false"><span class="spur" aria-hidden="true"></span>Wasser</button>
+      </div>
+      <div id="ketten" class="ketten"></div>
+      <svg id="fluss" role="img" aria-label="Produktionsketten: was woraus entsteht, Menge pro Minute" hidden></svg>
+      <p id="ketten-strom" class="ketten-strom"></p>
+    </div>
     <div class="ansicht" role="tablist" aria-label="Ansicht">
       <button type="button" role="tab" aria-selected="true" data-ansicht="karte">Lageplan</button>
       <button type="button" role="tab" aria-selected="false" data-ansicht="fluss">Produktionsketten</button>

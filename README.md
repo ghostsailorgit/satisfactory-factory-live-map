@@ -18,7 +18,12 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
   - Details zu Maschine, Kiste, Kraftwerk oder Mast zeigt das Darüberfahren mit der Maus, am Handy ein kurzer Tipp. Ein Tipp ins Leere schließt den Kasten.
   - Der Schalter **Spielkarte** legt die Weltkarte aus dem Spiel darunter. Mit ihr lässt sich bis zur ganzen Welt herauszoomen. Die Karte kommt aus der eigenen Installation (siehe [Icons, Namen und Karte aus dem eigenen Spiel](#icons-namen-und-karte-aus-dem-eigenen-spiel)). Ohne sie bleibt der Schalter verborgen.
   - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
-- **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.
+- **Produktionsketten:** Oben stehen die Endprodukte, also alles, was ins Lager geht. Ein roter Punkt zeigt, dass in dieser Kette etwas fehlt. Ein Klick zeigt die Kette von den Rohstoffen bis zum Endprodukt.
+  - Jede Stufe ist eine Karte mit Menge pro Minute, Anzahl der Maschinen und dem, was fehlt. Ein Klick auf eine Karte zeigt die Maschinen im Lageplan.
+  - Die Linien tragen die Menge. Ihre Breite wächst mit der Wurzel der Menge, damit 2.000 Schrauben nicht alles andere erdrücken. Rot heißt, beim Lieferanten fehlt schon etwas.
+  - Wasser bleibt ausgeblendet, bis man den Schalter **Wasser** einschaltet. Brennstoff für die Kraftwerke steht als Satz unter der Kette.
+  - **Alles** zeigt die ganze Fabrik als Flussdiagramm (Sankey). Fährt man über einen Knoten, leuchtet die ganze Kette auf.
+  - Am Handy stehen die Karten untereinander, jede Karte nennt ihre Zufuhr.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
   - Jede Kraftwerksart zeigt, wie viel Brennstoff sie bei Volllast braucht. Dazu steht da, wie viel davon nach den anderen Verbrauchern übrig bleibt, etwa nach den Gießereien bei Kohle.
   - Reicht der Nachschub nicht, steht da, wie lange der Vorrat in den Kraftwerken hält.
