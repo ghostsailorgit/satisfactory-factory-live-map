@@ -198,6 +198,17 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 #suche:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 1px; }
 .such-ergebnis { position: absolute; top: 104px; left: 14px; max-width: min(460px, calc(100% - 28px)); margin: 0; padding: 6px 10px;
   border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); color: var(--leise); font-size: 14px; }
+.such-ergebnis p { margin: 0; }
+.verteilung { margin-top: 6px; border-top: 1px solid var(--linie); padding-top: 4px; font-size: 13px; }
+.verteilung ul { list-style: none; margin: 0; padding: 0; }
+.verteilung .vt-kopf { margin: 6px 0 2px; color: var(--leise); }
+.verteilung button, .verteilung .vt-rest, .verteilung .vt-saldo { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 2px 0; }
+.verteilung button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 2px 0; cursor: pointer; color: var(--text); }
+.verteilung button:hover { color: var(--ficsit); }
+.verteilung button:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 1px; }
+.verteilung b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.verteilung .vt-saldo { margin-top: 4px; border-top: 1px solid var(--linie); padding-top: 4px; }
+.verteilung .vt-saldo.mangel { color: var(--warn); }
 .prod li.klickbar { cursor: pointer; border-radius: 4px; }
 .prod li.klickbar:hover .name, .prod li.klickbar:focus-visible .name { color: var(--ficsit); }
 .prod li.klickbar:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 3px; }

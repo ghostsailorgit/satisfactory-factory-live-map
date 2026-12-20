@@ -513,8 +513,10 @@ function treffer(name) {
   return { maschinen, kisten, vorkommen, kraftwerke, foerderer, anlagen: [...kraftwerke, ...foerderer], verbraucher: verbraucher && maschinen.length > 0 };
 }
 const anzahl = (n, eins, viele) => `${fmt(n)} ${n === 1 ? eins : viele}`;
+let gesucht = null; // zuletzt abgeschickte Suche: „change“ beim Verlassen des Felds sucht sie nicht noch einmal
 function suche(zoomen, markieren = zoomen) {
   const q = $('#suche').value.trim().toLowerCase(), aus = $('#such-ergebnis');
+  if (markieren) gesucht = $('#suche').value;
   if (!q || !geo) { aus.hidden = true; markiereAlles(); return; }
   const namen = alleNamen();
   const formen = (n) => [dt(n), dtm(n), n].map((x) => x.toLowerCase()); // Einzahl, Mehrzahl, Spielname
@@ -531,17 +533,18 @@ function suche(zoomen, markieren = zoomen) {
   if (t.kisten.length) teile.push(anzahl(t.kisten.length, 'Behälter', 'Behälter'));
   if (t.vorkommen.length) teile.push(anzahl(t.vorkommen.length, 'Vorkommen', 'Vorkommen'));
   aus.hidden = false;
-  aus.textContent = !gefunden.length ? 'Nichts gefunden'
+  zeigeVerteilung(gefunden.length === 1 ? gefunden[0] : null);
+  $('#such-zeile').textContent = !gefunden.length ? 'Nichts gefunden'
     : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dtm).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dtm).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
   if (markieren) markiereAlles(t, zoomen);
 }
-function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; merkeAdresse(); }
+function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; zeigeVerteilung(null); merkeAdresse(); }
 function fuelleVorschlaege() {
   const dl = $('#such-vorschlaege');
   dl.replaceChildren(...alleNamen().map(dt).sort((a, b) => a.localeCompare(b, 'de')).map((n) => Object.assign(document.createElement('option'), { value: n })));
 }
 $('#suche').addEventListener('input', () => suche(false));
-$('#suche').addEventListener('change', () => { suche(true); merkeAdresse(); });
+$('#suche').addEventListener('change', () => { if ($('#suche').value !== gesucht) suche(true); merkeAdresse(); });
 $('#suche').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { e.preventDefault(); suche(true); }
   if (e.key === 'Escape') { leereSuche(); markiereAlles(); }
@@ -614,6 +617,66 @@ function engpaesse() {
   kuerze(liste, $('#engpass-mehr'), 'engpass', 4, ['weiterer Engpass', 'weitere Engpässe']);
 }
 
+/* ---------------------------------------------------------------- Verteilung: woher ein Gegenstand kommt und wohin er geht (Volllast) */
+function verteilung(name) {
+  const gruppe = (map, k, neu) => { if (!map.has(k)) map.set(k, neu); return map.get(k); };
+  const quellen = new Map(), nutzer = new Map();
+  geo.machines.forEach((m, i) => {
+    if (!m.r) return;
+    if (m.max?.[name]) { const g = gruppe(quellen, `${m.n}|${m.r}`, { n: m.n, r: m.r, idx: [], wert: 0 }); g.idx.push(i); g.wert += m.max[name]; }
+    if (m.inMax?.[name]) { const g = gruppe(nutzer, `${m.n}|${m.r}`, { n: m.n, r: m.r, idx: [], wert: 0 }); g.idx.push(i); g.wert += m.inMax[name]; }
+  });
+  for (const e of geo.extractors) if (e.r === name) { const g = gruppe(quellen, e.n, { n: e.n, anlagen: [], wert: 0 }); g.anlagen.push(e); g.wert += e.max; }
+  for (const k of kraftwerksGruppen()) if (k.f === name) nutzer.set(k.n, { n: k.n, anlagen: k.liste, wert: k.bedarf, strom: true });
+  const sortiert = (map) => [...map.values()].sort((a, b) => b.wert - a.wert);
+  const summe = (l) => l.reduce((x, g) => x + g.wert, 0);
+  const q = sortiert(quellen), v = sortiert(nutzer);
+  return { quellen: q, nutzer: v, angebot: summe(q), bedarf: summe(v) };
+}
+const menge = (v) => fmt(v, v < 10 && v % 1 ? 1 : 0);
+function zeigeVerteilung(name) {
+  const box = $('#verteilung');
+  const v = name && geo ? verteilung(name) : null;
+  box.hidden = !v || (!v.quellen.length && !v.nutzer.length);
+  if (box.hidden) return;
+  box.replaceChildren();
+  const zeile = (g, mitRezept) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.innerHTML = '<span></span><b></b>';
+    const anzahl = g.idx ? g.idx.length : g.anlagen.length;
+    // „für Schrauben (Gussschrauben)“: Produkt in der Mehrzahl, alternatives Rezept in Klammern
+    const m = g.idx && geo.machines[g.idx[0]], produkt = m?.out[0] || g.r, alt = /^Alternat/.test(g.r || '') ? dt(g.r).replace(/^[^:]*:\s*/, '') : '';
+    b.firstChild.textContent = stueckzahl(anzahl, g.n) + (mitRezept && produkt && produkt !== name ? ` für ${dtm(produkt)}${alt ? ` (${alt})` : ''}` : '');
+    b.lastChild.textContent = menge(g.wert);
+    b.title = 'Im Plan zeigen';
+    b.addEventListener('click', () => markiereAlles(g.idx ? { maschinen: g.idx } : { anlagen: g.anlagen }));
+    li.appendChild(b); return li;
+  };
+  const block = (titel, gruppen, mitRezept) => {
+    if (!gruppen.length) return;
+    const h = document.createElement('p'); h.className = 'vt-kopf'; h.textContent = titel;
+    const ul = document.createElement('ul');
+    const zeigen = gruppen.length > 6 ? 5 : gruppen.length;
+    gruppen.slice(0, zeigen).forEach((g) => ul.appendChild(zeile(g, mitRezept)));
+    if (zeigen < gruppen.length) {
+      const rest = gruppen.slice(zeigen), li = document.createElement('li');
+      li.className = 'vt-rest'; li.innerHTML = '<span></span><b></b>';
+      li.firstChild.textContent = `${rest.length} weitere`; li.lastChild.textContent = menge(rest.reduce((x, g) => x + g.wert, 0));
+      ul.appendChild(li);
+    }
+    box.append(h, ul);
+  };
+  block('Kommt aus (pro Minute bei Volllast)', v.quellen, false);
+  block(v.quellen.length ? 'Geht an' : 'Wird verbraucht von (pro Minute bei Volllast)', v.nutzer, true);
+  if (v.quellen.length && v.nutzer.length) {
+    const p = document.createElement('p'), rest = v.angebot - v.bedarf;
+    p.className = `vt-saldo${rest < -0.5 ? ' mangel' : ''}`; p.innerHTML = '<span></span><b></b>';
+    p.firstChild.textContent = rest < -0.5 ? 'fehlen' : 'bleiben übrig';
+    p.lastChild.textContent = menge(Math.abs(rest));
+    box.appendChild(p);
+  }
+}
+
 /* ---------------------------------------------------------------- Kraftwerke: Brennstoff, Vorrat und Nachschub */
 function kraftwerksGruppen() {
   if (!lager?.kraftwerke) return [];
@@ -657,15 +720,19 @@ function zeichneKraftwerke() {
     const p = document.createElement('p');
     p.className = 'engpass-detail';
     const saetze = [];
+    let knapp = false;
     if (g.f) {
-      const kann = live?.products?.[g.f]?.cap || 0;
-      saetze.push(`${dt(g.f)}: bei Volllast ${fmt(g.bedarf, g.bedarf < 10 ? 1 : 0)} / min nötig, die Fabrik schafft bis ${fmt(kann, kann < 10 ? 1 : 0)}.`);
-      if (kann < g.bedarf * 0.98) saetze.push(`Der Vorrat in den Kraftwerken reicht bei Volllast ${spanne(g.reicht)}.`);
+      // Was die übrigen Verbraucher (Gießereien, andere Kraftwerksarten) abziehen, fehlt den Kraftwerken
+      const v = verteilung(g.f), andere = v.bedarf - g.bedarf, bleibt = v.angebot - andere;
+      knapp = bleibt < g.bedarf * 0.98;
+      p.append(knopfFuer(g.f, dt(g.f)), `: ${menge(v.angebot)} / min möglich. `);
+      saetze.push(andere > 0.5 ? `Andere Verbraucher brauchen ${menge(andere)}, die ${dtm(g.n)} bei Volllast ${menge(g.bedarf)}.` : `Die ${dtm(g.n)} brauchen bei Volllast ${menge(g.bedarf)}.`);
+      saetze.push(knapp ? `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))}, der Vorrat in den Kraftwerken reicht dann ${spanne(g.reicht)}.` : `Übrig bleiben ${menge(bleibt - g.bedarf)}.`);
     }
     if (g.leer.length) saetze.push(`${g.leer.length === g.liste.length ? 'Alle' : fmt(g.leer.length)} ohne Brennstoff.`);
     if (g.ohneWasser.length) saetze.push(`${g.ohneWasser.length === g.liste.length ? 'Alle' : fmt(g.ohneWasser.length)} ohne Wasser.`);
-    p.textContent = saetze.join(' ');
-    if (probleme.length || (g.f && (live?.products?.[g.f]?.cap || 0) < g.bedarf * 0.98)) b.classList.add('achtung');
+    p.append(saetze.join(' '));
+    if (probleme.length || knapp) b.classList.add('achtung');
     li.append(b, p); liste.appendChild(li);
   }
 }

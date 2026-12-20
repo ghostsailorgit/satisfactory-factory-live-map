@@ -14,7 +14,7 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
   - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
 - **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
-  - Jede Kraftwerksart zeigt, wie viel Brennstoff sie bei Volllast braucht und wie viel die Fabrik davon schafft.
+  - Jede Kraftwerksart zeigt, wie viel Brennstoff sie bei Volllast braucht. Dazu steht da, wie viel davon nach den anderen Verbrauchern übrig bleibt, etwa nach den Gießereien bei Kohle.
   - Reicht der Nachschub nicht, steht da, wie lange der Vorrat in den Kraftwerken hält.
   - Kraftwerke ohne Brennstoff oder Wasser sind auf der Karte rot umrandet. Ein Klick zeigt sie im Plan.
 - **Nächste Ziele:** Was die nächste Phase des Weltraumlifts braucht und welche Meilensteine offen sind. Für jedes Teil steht da, wie viel schon abgegeben ist, wie viel im Lager liegt und wie lange die Fabrik für den Rest braucht. Ist ein Rezept noch gesperrt, nennt die Seite den Meilenstein, der es freischaltet. Bei jedem Meilenstein sieht man, was noch fehlt.
@@ -25,6 +25,8 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
 - **Lager:** Was in den Kisten liegt, zusammengezählt und gemessen in Industrial Storage Containern (48 volle Plätze). So sieht man, wie viel Platz jeder Gegenstand braucht und wie voll das Lager ist. Ein Klick auf einen Gegenstand zeigt im Plan, in welchen Kisten er liegt. Fährt man über eine Kiste, sieht man ihren Inhalt.
 - **Deutsche Namen:** Gegenstände, Maschinen und Rohstoffe heißen wie in der deutschen Spielfassung (siehe [Namen](#namen)).
 - **Suche:** Ein Gegenstand, eine Maschine oder ein Rohstoff, auf Deutsch oder Englisch. Der Plan zeigt, welche Maschinen ihn herstellen, in welchen Behältern er liegt und wo es Vorkommen gibt. Ein Klick auf ein Produkt in der Liste macht dasselbe.
+  - Zu jedem Gegenstand zeigt die Suche, woher er kommt und wohin er geht. Gemeint ist die Menge pro Minute bei Volllast, je Maschinenart und Rezept, einschließlich der Kraftwerke. Darunter steht, was übrig bleibt oder fehlt. Beispiel Kohle: 1.200 aus den Minern, 540 an die Gießereien, 240 an die Kraftwerke, 420 übrig.
+  - Ein Klick auf eine Zeile zeigt genau diese Maschinen im Plan.
 - **Freie Vorkommen:** Welche Rohstoffe rund um die Fabrik noch frei sind, nach Reinheit und Entfernung zum HUB. Ein Klick zeigt sie im Plan.
 - **Teilbare Links:** Die Adresse merkt sich Ausschnitt, Suche und Ansicht. „Diesen Ausschnitt teilen“ kopiert den Link, am Handy öffnet sich das Teilen-Menü.
 - **Spieler:** Wer online ist, steht live mit Blickrichtung auf der Karte. Wer offline ist, erscheint blass dort, wo er sich ausgeloggt hat.
