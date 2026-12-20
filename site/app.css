@@ -340,6 +340,35 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 #strom-spitze { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
 .hinweis { margin: 8px 0 0; font-size: 14px; color: var(--leise); }
 .hinweis.warn { color: var(--warn); }
+
+/* Verlauf: Kennfarben wie auf der Karte (Strom gelb), Leistung zusätzlich gestrichelt */
+.verlauf-block { position: relative; margin-top: 14px; }
+.verlauf-rahmen { position: relative; }
+.verlauf { display: block; overflow: visible; touch-action: pan-y; }
+.verlauf .achse { stroke: var(--linie); stroke-width: 1; }
+.verlauf .raster { stroke: var(--linie); stroke-width: 1; stroke-dasharray: 2 3; }
+.verlauf .achsen-text { fill: var(--leise); font: 500 11px Barlow, sans-serif; font-variant-numeric: tabular-nums; }
+.verlauf .linie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.verlauf .kreuz { stroke: var(--leise); stroke-width: 1; }
+.verlauf .punkt { stroke: var(--flaeche); stroke-width: 2; }
+.linie.verbrauch, .mini path { stroke: var(--strom); }
+.linie.leistung { stroke: var(--roh); stroke-dasharray: 5 3; }
+.punkt.verbrauch { fill: var(--strom); }
+.punkt.leistung { fill: var(--roh); }
+.kenn { display: inline-block; width: 14px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--strom); }
+.kenn.leistung { border-top: 2px dashed var(--roh); }
+.legende { display: flex; gap: 16px; margin: 0 0 6px; font-size: 13px; color: var(--leise); }
+.legende[hidden] { display: none; }
+.verlauf-text { margin: 6px 0 0; font-size: 13px; color: var(--leise); }
+.verlauf-tipp { position: absolute; bottom: calc(100% + 4px); z-index: 2; display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border: 1px solid var(--linie); border-radius: 6px;
+  background: var(--grund); font-size: 13px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.verlauf-tipp[hidden] { display: none; }
+.verlauf-tipp b { font-weight: 600; }
+.mini { display: block; overflow: visible; }
+.mini path { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
+.mini.prod-linie path { stroke: var(--ficsit); }
+.mini.vorrat path { stroke: var(--leise); }
+.mini.vorrat.sinkt path { stroke: var(--warn); }
 .engpass button { padding-bottom: 2px; }
 .engpass small { color: var(--warn); }
 .engpass-detail { margin: 0 2px 9px; font-size: 13px; line-height: 1.4; color: var(--leise); }
@@ -369,6 +398,7 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
 }
 .liste > li > button:hover { color: var(--ficsit); }
 .liste small { color: var(--leise); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.liste > li > button .mini { margin-left: auto; align-self: center; }
 
 /* Lager als Tabelle: Stück und ISC in festen Spalten */
 .spalten { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em 3.5em; gap: 10px; margin: 14px 2px 0; font-size: 13px; color: var(--leise); }
@@ -378,7 +408,8 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
 .lager small b { font-weight: 600; }
 
 .prod { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
-.prod li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }
+.prod li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; align-items: baseline; }
+.prod li .mini { align-self: center; }
 .prod .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod b { font-size: 19px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .prod .bar { grid-column: 1 / -1; height: 4px; margin-top: 3px; background: var(--linie); border-radius: 2px; overflow: hidden; }

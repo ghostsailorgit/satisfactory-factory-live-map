@@ -18,6 +18,8 @@ services:
       TRAIN_INTERVAL: ${TRAIN_INTERVAL:-10}
       LAGER_INTERVAL: ${LAGER_INTERVAL:-60}
       ZIELE_INTERVAL: ${ZIELE_INTERVAL:-600}
+      VERLAUF_INTERVAL: ${VERLAUF_INTERVAL:-300}
+      VERLAUF_STUNDEN: ${VERLAUF_STUNDEN:-24}
       ICON_SOURCE: ${ICON_SOURCE:-greeny/SatisfactoryTools@master:www/assets/images/items}
       SPRACHE: ${SPRACHE:-de}
     volumes:

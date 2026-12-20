@@ -2,6 +2,7 @@
 import { zeichneFluss } from './fluss.js';
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl } from './sprache.js';
+import { zeichneVerlauf, minilinie, trend } from './verlauf.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (s) => document.querySelector(s);
@@ -327,7 +328,7 @@ svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') $('
 document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => zoom(b.dataset.zoom > 0 ? 1 / 1.5 : 1.5)));
 $('[data-ganz]').addEventListener('click', () => { leereSuche(); markiereAlles(); ganz(); });
 document.querySelectorAll('[data-ebene]').forEach((c) => c.addEventListener('change', () => schichten[c.dataset.ebene]?.classList.toggle('aus', !c.checked)));
-window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fluss') fluss(); });
+window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fluss') fluss(); zeichneVerlaeufe(); });
 
 /* ---------------------------------------------------------------- Ansicht: Lageplan oder Produktionsketten */
 let ansicht = 'karte';
@@ -556,6 +557,7 @@ function tafel() {
       <span class="bar"><span style="width:${Math.min(100, ((p.prod || 0) / Math.max(p.cap || 0, 1)) * 100)}%"></span></span>
       <span class="unter"><span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? `${fmt(-netto, 0)} zu wenig` : netto > 1 ? `${fmt(netto, 0)} übrig` : 'wird ganz verbraucht'}</span><span>bis ${fmt(p.cap, 0)} möglich</span></span>`;
     li.querySelector('.name').textContent = dtm(name);
+    li.dataset.name = name;
     li.tabIndex = 0; li.classList.add('klickbar');
     li.title = `${dtm(name)}: Hersteller, Lager und Vorkommen im Plan zeigen`;
     const zeig = () => { $('#suche').value = dtm(name); suche(true); };
@@ -566,6 +568,7 @@ function tafel() {
     ol.appendChild(li);
   }
   kuerze(ol, $('#prod-mehr'), 'prod', 8, ['weiteres Produkt', 'weitere Produkte']);
+  zeichneVerlaeufe();
   engpaesse();
   $('#fuss').textContent = `Karte von ${uhr(geo.stand)}, Zahlen von ${uhr(live.stand)}.`;
   faerbe();
@@ -850,6 +853,7 @@ const REITER = ['lage', 'ziele', 'produktion', 'lager', 'anlagen'];
 function zeigeReiter(name, fokus = false) {
   if (!REITER.includes(name)) return;
   reiter = name;
+  if (name === 'lage') requestAnimationFrame(zeichneVerlaeufe); // im versteckten Reiter hatte das Diagramm keine Breite
   document.querySelectorAll('[data-reiter]').forEach((b) => {
     const an = b.dataset.reiter === name;
     b.setAttribute('aria-selected', an); b.tabIndex = an ? 0 : -1;
@@ -891,9 +895,17 @@ function zuTun() {
     const v = verteilung(g.f), bleibt = v.angebot - (v.bedarf - g.bedarf);
     if (bleibt < g.bedarf * 0.98) {
       brennstoffe.add(g.f);
+      const vt = vorratsTrend(g);
       punkte.push({ stufe: 'warn', icon: g.f, titel: `${dt(g.f)} reicht nicht für die ${dtm(g.n)}`,
-        text: `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))} pro Minute. Der Vorrat in den Kraftwerken hält ${spanne(g.reicht)}.`, tun: () => zeigeImPlan(g.f) });
+        text: `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))} pro Minute. ${vt?.leer ? `Der Vorrat sinkt und ist gegen ${uhr(vt.leer)} aufgebraucht.` : `Der Vorrat in den Kraftwerken hält ${spanne(g.reicht)}.`}`, tun: () => zeigeImPlan(g.f) });
     }
+  }
+  // 3b. Vorrat in den Kraftwerken sinkt: Uhrzeit, wann er aufgebraucht ist (aus dem Verlauf)
+  for (const g of kraftwerksGruppen()) {
+    const vt = vorratsTrend(g);
+    if (!vt?.leer || brennstoffe.has(g.f) || vt.leer - Date.now() / 1000 > 6 * 3600) continue; // reicht rechnerisch, sinkt aber trotzdem (Band zu langsam, Lieferung unterbrochen)
+    punkte.push({ stufe: 'warn', icon: g.f || g.n, titel: `${dtm(g.n)}: Brennstoff gegen ${uhr(vt.leer)} aufgebraucht`,
+      text: `Der Vorrat in den Kraftwerken sinkt um ${menge(-vt.proMinute)} pro Minute, obwohl genug hergestellt wird. Vermutlich kommt zu wenig an.`, tun: () => zeigeReiter('anlagen') });
   }
   // 4. Die zwei größten Engpässe, die die Fabrik selbst beheben kann
   for (const z of letzteEngpaesse.filter((z) => !z.vonHand && !brennstoffe.has(z.item)).slice(0, 2)) {
@@ -929,6 +941,44 @@ function zuTun() {
 }
 
 /* ---------------------------------------------------------------- Kraftwerke: Brennstoff, Vorrat und Nachschub */
+/* ---------------------------------------------------------------- Verlauf der letzten Stunden (verlauf.json) */
+let verlauf = { punkte: [], stunden: 24, intervall: 300 };
+const vorratsWerte = (n) => verlauf.punkte.filter((p) => p.b).map((p) => [p.t, p.b[n] ?? null]);
+// Sinkt der Brennstoff stetig, wann ist er weg? Nur mit genug Punkten aus der letzten Stunde.
+function vorratsTrend(g) {
+  const t = trend(vorratsWerte(g.n), 60);
+  if (!t || t.proMinute > -0.05 || t.letzter <= 0) return t;
+  return { ...t, leer: t.t + (t.letzter / -t.proMinute) * 60 };
+}
+function zeichneVerlaeufe() {
+  const p = verlauf.punkte, opt = { stunden: verlauf.stunden, intervall: verlauf.intervall, fmt: (v) => fmt(v) };
+  const text = $('#strom-verlauf-text');
+  $('#strom-legende').hidden = p.length < 2;
+  if (p.length < 2) {
+    $('#strom-verlauf').replaceChildren();
+    text.textContent = `Noch kein Verlauf. Der Sammler zeichnet alle ${Math.round(verlauf.intervall / 60)} Minuten auf, solange das Spiel läuft.`;
+  } else {
+    zeichneVerlauf($('#strom-verlauf'), [
+      { name: 'Kraftwerksleistung', klasse: 'leistung', werte: p.map((x) => [x.t, x.s[1]]), stufe: true },
+      { name: 'Verbrauch', klasse: 'verbrauch', werte: p.map((x) => [x.t, x.s[0]]) },
+    ], { ...opt, einheit: 'MW' });
+    const v = p.map((x) => x.s[0]);
+    const stunden = Math.max(1, Math.round((p.at(-1).t - p[0].t) / 3600));
+    text.textContent = `${stunden === 1 ? 'Letzte Stunde' : `Letzte ${stunden} Stunden`}: Verbrauch zwischen ${fmt(Math.min(...v))} und ${fmt(Math.max(...v))} MW.`;
+  }
+  // Minilinien in der Produktionsliste
+  document.querySelectorAll('#prod-liste li[data-name]').forEach((li) => {
+    li.querySelector('.mini')?.remove();
+    const werte = p.map((x) => [x.t, x.w?.[li.dataset.name] ?? 0]);
+    if (p.length > 2) li.querySelector('b').before(minilinie(werte, { ...opt, klasse: 'prod-linie', titel: `${dtm(li.dataset.name)}, letzte ${verlauf.stunden} Stunden` }));
+  });
+}
+async function ladeVerlauf() {
+  try { verlauf = await lade('verlauf.json'); } catch { /* noch keine Datei: leerer Verlauf */ }
+  verlauf.punkte ||= [];
+  zeichneVerlaeufe(); zeichneKraftwerke(); zuTun();
+}
+
 function kraftwerksGruppen() {
   if (!lager?.kraftwerke) return [];
   const gruppen = new Map();
@@ -979,7 +1029,8 @@ function zeichneKraftwerke() {
       knapp = bleibt < g.bedarf * 0.98;
       p.append(knopfFuer(g.f, dt(g.f)), `: ${menge(v.angebot)} / min möglich. `);
       saetze.push(andere > 0.5 ? `Andere Verbraucher brauchen ${menge(andere)}, die ${dtm(g.n)} bei Volllast ${menge(g.bedarf)}.` : `Die ${dtm(g.n)} brauchen bei Volllast ${menge(g.bedarf)}.`);
-      saetze.push(knapp ? `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))}, der Vorrat in den Kraftwerken reicht dann ${spanne(g.reicht)}.` : `Übrig bleiben ${menge(bleibt - g.bedarf)}.`);
+      const gemessen = vorratsTrend(g)?.leer; // dann steht unten die Uhrzeit aus dem Verlauf statt der Rechnung bei Volllast
+      saetze.push(knapp ? `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))}${gemessen ? '.' : `, der Vorrat in den Kraftwerken reicht dann ${spanne(g.reicht)}.`}` : `Übrig bleiben ${menge(bleibt - g.bedarf)}.`);
     }
     if (g.wasser) {
       // Kühlwasser: ohne Wasser stehen die Generatoren genauso still wie ohne Brennstoff
@@ -988,10 +1039,17 @@ function zeichneKraftwerke() {
       saetze.push(`Dazu ${menge(g.wasser)} m³ Kühlwasser pro Minute bei Volllast, die Pumpen schaffen ${menge(w.angebot)} m³${andere > 0.5 ? `, andere brauchen davon ${menge(andere)} m³` : ''}.`);
       if (fehlt > 0.5) { saetze.push(`Es fehlen ${menge(fehlt)} m³, dann laufen nicht alle ${dtm(g.n)}.`); knapp = true; }
     }
+    const vt = vorratsTrend(g);
+    if (vt?.leer) saetze.push(`Der Vorrat in den Kraftwerken sinkt um ${menge(-vt.proMinute)} pro Minute und ist gegen ${uhr(vt.leer)} aufgebraucht.`);
     if (g.leer.length) saetze.push(`${g.leer.length === g.liste.length ? 'Alle' : fmt(g.leer.length)} ohne Brennstoff.`);
     if (g.ohneWasser.length) saetze.push(`${g.ohneWasser.length === g.liste.length ? 'Alle' : fmt(g.ohneWasser.length)} ohne Wasser.`);
     p.append(saetze.join(' '));
-    if (probleme.length || knapp) b.classList.add('achtung');
+    const werte = vorratsWerte(g.n);
+    if (werte.length > 2) {
+      const ml = minilinie(werte, { stunden: verlauf.stunden, intervall: verlauf.intervall, klasse: `vorrat${vt?.leer ? ' sinkt' : ''}`, titel: `Brennstoff in den ${dtm(g.n)}, letzte ${verlauf.stunden} Stunden` });
+      b.lastChild.before(ml);
+    }
+    if (probleme.length || knapp || vt?.leer) b.classList.add('achtung');
     li.append(b, p); liste.appendChild(li);
   }
 }
@@ -1198,6 +1256,8 @@ await ladeZiele();
 leseAdresse();
 adresseBereit = true;
 setInterval(ladeLager, 60_000);
+await ladeVerlauf();
+setInterval(ladeVerlauf, 300_000);
 setInterval(ladeZiele, 300_000);
 setInterval(() => aktualisiere(false), 30_000);
 ladeZuege();

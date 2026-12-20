@@ -13,9 +13,13 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
   - Lager: alle LAGER_INTERVAL Sekunden getStorageInv (Inhalt, Ort und Belegung jeder Kiste) und
     getGenerators (Brennstoff im Puffer jedes Kraftwerks).
   - Ziele: alle ZIELE_INTERVAL Sekunden getSpaceElevator und getSchematics (groß, ändert sich selten).
+  - Verlauf: alle VERLAUF_INTERVAL Sekunden ein Messpunkt aus live.json und lager.json (Strom, Produktion,
+    Brennstoff in den Kraftwerken), nur solange das Spiel läuft. Die letzten VERLAUF_STUNDEN Stunden liegen
+    in CACHE/verlauf.json und überstehen Neustarts. Mit PROM_URL holt der Sammler beim Start fehlende
+    Strom- und Produktionswerte aus Prometheus nach. Kein zusätzlicher Abruf beim Spielserver.
   - Namen in SPRACHE (Standard de): einmalig über die Sprachverweise des Satisfactory-Wikis, danach aus dem Cache.
     SPRACHE=en lässt die Namen wie im Spiel.
-Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json – kompakt (Meter statt Zentimeter, gerundet).
+Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json, verlauf.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
 import json, os, re, threading, time, urllib.parse, urllib.request
@@ -30,6 +34,8 @@ CACHE = os.environ.get("CACHE_DIR", "/cache")  # bleibt über Neustarts erhalten
 ICON_DIR = f"{CACHE}/icons"
 SPRACHE = os.environ.get("SPRACHE", "de").strip().lower()
 LAGER_INTERVAL = int(os.environ.get("LAGER_INTERVAL", "60"))
+VERLAUF_INTERVAL = int(os.environ.get("VERLAUF_INTERVAL", "300"))
+VERLAUF_STUNDEN = int(os.environ.get("VERLAUF_STUNDEN", "24"))
 ZIELE_INTERVAL = int(os.environ.get("ZIELE_INTERVAL", "600"))  # getSchematics ist rund 1 MB groß
 ICON_SOURCE = os.environ.get("ICON_SOURCE", "greeny/SatisfactoryTools@master:www/assets/images/items")
 GEO_INTERVAL = int(os.environ.get("GEO_INTERVAL", "1800"))
@@ -49,6 +55,11 @@ def frm(endpoint):
 def prom(query):
     q = urllib.parse.urlencode({"query": query})
     return get(f"{PROM}/api/v1/query?{q}", timeout=20)["data"]["result"]
+
+
+def prom_bereich(query, start, ende, schritt):
+    q = urllib.parse.urlencode({"query": query, "start": start, "end": ende, "step": schritt})
+    return get(f"{PROM}/api/v1/query_range?{q}", timeout=60)["data"]["result"]
 
 
 def m(v):
@@ -505,6 +516,96 @@ def build_ziele():
     uebersetze({m["n"] for m in meilensteine} | gebraucht | set(gesperrt.values()) | ({aufzug["name"]} if aufzug and aufzug.get("name") else set()))
 
 
+VERLAUF = f"{CACHE}/verlauf.json"
+
+
+def lies_verlauf():
+    try:
+        with open(VERLAUF) as f:
+            return json.load(f).get("punkte", [])
+    except (OSError, ValueError):
+        return []
+
+
+def schreib_verlauf(punkte):
+    grenze = time.time() - VERLAUF_STUNDEN * 3600
+    punkte = sorted((p for p in punkte if p["t"] >= grenze), key=lambda p: p["t"])
+    tmp = f"{VERLAUF}.neu"
+    with open(tmp, "w") as f:
+        json.dump({"intervall": VERLAUF_INTERVAL, "stunden": VERLAUF_STUNDEN, "punkte": punkte}, f, separators=(",", ":"), ensure_ascii=False)
+    os.replace(tmp, VERLAUF)
+    return punkte
+
+
+def messpunkt(live, lager):
+    """Ein Punkt: Strom [Verbrauch, Leistung, Spitze] in MW, Produktion je Gegenstand, Brennstoff je Kraftwerksart."""
+    c = live.get("circuits", {}).values()
+    punkt = {
+        "t": int(live.get("stand") or time.time()),
+        "s": [round(sum(x.get(k, 0) for x in c), 1) for k in ("power_consumed", "power_capacity", "power_max_consumed")],
+        "w": {n: p["prod"] for n, p in live.get("products", {}).items() if p.get("prod", 0) >= 0.05},
+    }
+    if lager and lager.get("kraftwerke"):
+        vorrat = {}
+        for k in lager["kraftwerke"]:
+            vorrat[k["n"]] = round(vorrat.get(k["n"], 0) + (k.get("menge") or 0), 1)
+        punkt["b"] = vorrat
+    return punkt
+
+
+def nachholen(punkte):
+    """Mit Prometheus: Lücken der letzten Stunden mit Strom und Produktion füllen (ohne Pausen)."""
+    ende = int(time.time())
+    start = ende - VERLAUF_STUNDEN * 3600
+    schritt = VERLAUF_INTERVAL
+    werte = lambda r: {int(float(t)): float(v) for t, v in r["values"]}
+    pause = {}
+    for r in prom_bereich("satisfactory_game_paused", start, ende, schritt):
+        pause.update(werte(r))
+    strom = []
+    for metrik in ("power_consumed", "power_capacity", "power_max_consumed"):
+        r = prom_bereich(f"sum({metrik})", start, ende, schritt)
+        strom.append(werte(r[0]) if r else {})
+    waren = {}
+    for r in prom_bereich("sum by (item_name) (items_produced_per_min)", start, ende, schritt):
+        for t, v in werte(r).items():
+            if v >= 0.05:
+                waren.setdefault(t, {})[r["metric"]["item_name"]] = round(v, 1)
+    belegt = [p["t"] for p in punkte]
+    neu = 0
+    for t in sorted(strom[0]):
+        if pause.get(t, 0) == 1 or any(abs(t - b) < schritt / 2 for b in belegt):
+            continue
+        punkte.append({"t": t, "s": [round(strom[i].get(t, 0), 1) for i in range(3)], "w": waren.get(t, {}), "nachgeholt": 1})
+        neu += 1
+    print(f"verlauf: {neu} Punkte aus Prometheus nachgeholt", flush=True)
+    return punkte
+
+
+def build_verlauf():
+    try:
+        with open(f"{DATA}/live.json") as f:
+            live = json.load(f)
+    except (OSError, ValueError):
+        return  # live.json kommt gleich
+    try:
+        with open(f"{DATA}/lager.json") as f:
+            lager = json.load(f)
+    except (OSError, ValueError):
+        lager = None
+    punkte = lies_verlauf()
+    if PROM and not getattr(build_verlauf, "nachgeholt", False):
+        build_verlauf.nachgeholt = True
+        try:
+            punkte = nachholen(punkte)
+        except Exception as e:
+            print(f"verlauf: Prometheus nicht erreichbar ({e})", flush=True)
+    # Nur aufzeichnen, solange das Spiel läuft; pausiert ändern sich die Werte nicht
+    if live.get("running") and not live.get("paused") and (not punkte or live.get("stand", 0) - punkte[-1]["t"] >= VERLAUF_INTERVAL / 2):
+        punkte.append(messpunkt(live, lager))
+    schreib_verlauf(punkte)
+
+
 def loop(fn, interval, name):
     while True:
         try:
@@ -524,6 +625,8 @@ class Handler(SimpleHTTPRequestHandler):
         p = urllib.parse.urlparse(path).path
         if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json"):
             return f"{DATA}{p}"
+        if p == "/verlauf.json":
+            return VERLAUF
         if p.startswith("/karte/"):  # Spielkarte aus der eigenen Installation (werkzeuge/spiel-icons), nur im Cache
             return os.path.join(CACHE, "karte", os.path.basename(p))
         if p.startswith("/icons/") and p != "/icons/index.json":
@@ -570,4 +673,5 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(build_trains, TRAIN_INTERVAL, "zuege"), daemon=True).start()
     threading.Thread(target=loop, args=(build_lager, LAGER_INTERVAL, "lager"), daemon=True).start()
     threading.Thread(target=loop, args=(build_ziele, ZIELE_INTERVAL, "ziele"), daemon=True).start()
+    threading.Thread(target=lambda: (time.sleep(20), loop(build_verlauf, VERLAUF_INTERVAL, "verlauf")), daemon=True).start()  # erst, wenn live.json und lager.json da sind
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

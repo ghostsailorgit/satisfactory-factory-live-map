@@ -25,13 +25,15 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
   - **Alles** zeigt die ganze Fabrik als Flussdiagramm (Sankey). Fährt man über einen Knoten, leuchtet die ganze Kette auf.
   - Am Handy stehen die Karten untereinander, jede Karte nennt ihre Zufuhr.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
+  - Darunter steht der Verlauf der letzten 24 Stunden: Verbrauch und Kraftwerksleistung. Fährt man darüber oder tippt darauf, zeigt die Seite die Werte zur Uhrzeit.
   - Jede Kraftwerksart zeigt, wie viel Brennstoff und Kühlwasser sie bei Volllast braucht und ob die Pumpen reichen. Fehlt Wasser, erscheint das wie fehlender Brennstoff unter den Engpässen.
   - Beim Brennstoff steht dabei, wie viel nach den anderen Verbrauchern übrig bleibt, etwa nach den Gießereien bei Kohle.
   - Reicht der Nachschub nicht, steht da, wie lange der Vorrat in den Kraftwerken hält.
+  - Sinkt der Vorrat in den Kraftwerken stetig, nennt die Seite aus dem Verlauf der letzten Stunde die Uhrzeit, zu der er aufgebraucht ist. Das steht auch unter „Zu tun“, selbst wenn rechnerisch genug hergestellt wird, aber zu wenig ankommt.
   - Kraftwerke ohne Brennstoff oder Wasser sind auf der Karte rot umrandet. Ein Klick zeigt sie im Plan.
 - **Nächste Ziele:** Was die nächste Phase des Weltraumlifts braucht und welche Meilensteine offen sind. Für jedes Teil steht da, wie viel schon abgegeben ist, wie viel im Lager liegt und wie lange die Fabrik für den Rest braucht. Ist ein Rezept noch gesperrt, nennt die Seite den Meilenstein, der es freischaltet. Bei jedem Meilenstein sieht man, was noch fehlt.
 - **Engpässe:** Was fehlt, wenn alle Maschinen voll laufen, mit einem konkreten Vorschlag: „Eisenbarren: +29 Schmelzöfen, die brauchen 870 Eisenerz pro Minute“. Bei Rohstoffen nennt die Seite das nächste freie Vorkommen. Der Brennstoff der Kraftwerke zählt mit.
-- **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
+- **Produktion:** Menge pro Minute, was möglich wäre und was fehlt. Eine kleine Linie neben jeder Zahl zeigt den Verlauf der letzten 24 Stunden.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
 - **Lager:** Was in den Kisten liegt, zusammengezählt und gemessen in Industrial Storage Containern (48 volle Plätze). So sieht man, wie viel Platz jeder Gegenstand braucht und wie voll das Lager ist. Ein Klick auf einen Gegenstand zeigt im Plan, in welchen Kisten er liegt. Fährt man über eine Kiste, sieht man ihren Inhalt.
@@ -138,8 +140,11 @@ FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
 | Züge und Spieler | getTrains, getPlayer | `TRAIN_INTERVAL`, Standard 10 s |
 | Lager und Brennstoff der Kraftwerke | getStorageInv, getGenerators | `LAGER_INTERVAL`, Standard 60 s |
 | Weltraumlift und Meilensteine | getSpaceElevator, getSchematics (rund 1 MB) | `ZIELE_INTERVAL`, Standard 10 min |
+| Verlauf | keine eigenen Abrufe: ein Messpunkt aus den schon geholten Werten, nur solange das Spiel läuft | `VERLAUF_INTERVAL`, Standard 5 min, `VERLAUF_STUNDEN` 24 |
 
-Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json`, `zuege.json`, `lager.json` und `ziele.json` mit wenigen KB.
+Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json`, `zuege.json`, `lager.json` und `ziele.json` mit wenigen KB, dazu `verlauf.json` mit bis zu einigen hundert KB.
+
+Der Verlauf liegt in `cache/verlauf.json` und übersteht Neustarts. Mit Prometheus holt der Sammler beim Start die Strom- und Produktionswerte der letzten Stunden nach, die er selbst nicht aufgezeichnet hat.
 
 ## Aufbau
 

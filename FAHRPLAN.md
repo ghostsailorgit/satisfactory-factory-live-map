@@ -14,6 +14,8 @@ Veröffentlicht, siehe [Release v0.2.0](https://github.com/ghostsailorgit/satisf
 
 ## v0.3.0: Verlauf
 
+In Arbeit auf `main`: Verlauf von Strom, Produktion und Brennstoff, Vorwarnung, wann Kraftwerke leer laufen. Offen sind die Tests mit echten Zügen und im Einzelspieler.
+
 Bisher zeigt der Werkplan nur den Augenblick. Viele Fragen brauchen aber den Verlauf: Lief die Fabrik heute Nacht durch? Seit wann fehlt Eisen?
 
 - **Verlauf über 24 Stunden** für Produktion, Strom und den Brennstoff in den Kraftwerken. Der Sammler legt die Werte sparsam ab, zum Beispiel alle 5 Minuten in einer Datei im Cache.
