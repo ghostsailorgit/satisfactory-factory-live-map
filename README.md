@@ -14,8 +14,11 @@ Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, li
   - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
 - **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
+  - Jede Kraftwerksart zeigt, wie viel Brennstoff sie bei Volllast braucht und wie viel die Fabrik davon schafft.
+  - Reicht der Nachschub nicht, steht da, wie lange der Vorrat in den Kraftwerken hält.
+  - Kraftwerke ohne Brennstoff oder Wasser sind auf der Karte rot umrandet. Ein Klick zeigt sie im Plan.
 - **Nächste Ziele:** Was die nächste Phase des Weltraumlifts braucht und welche Meilensteine offen sind. Für jedes Teil steht da, wie viel schon abgegeben ist, wie viel im Lager liegt und wie lange die Fabrik für den Rest braucht. Ist ein Rezept noch gesperrt, nennt die Seite den Meilenstein, der es freischaltet. Bei jedem Meilenstein sieht man, was noch fehlt.
-- **Engpässe:** Was fehlt, wenn alle Maschinen voll laufen, mit einem konkreten Vorschlag: „Eisenbarren: +29 Schmelzöfen, die brauchen 870 Eisenerz pro Minute“. Bei Rohstoffen nennt die Seite das nächste freie Vorkommen.
+- **Engpässe:** Was fehlt, wenn alle Maschinen voll laufen, mit einem konkreten Vorschlag: „Eisenbarren: +29 Schmelzöfen, die brauchen 870 Eisenerz pro Minute“. Bei Rohstoffen nennt die Seite das nächste freie Vorkommen. Der Brennstoff der Kraftwerke zählt mit.
 - **Produktion:** Menge pro Minute, was möglich wäre und was fehlt.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
@@ -105,7 +108,7 @@ FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
 | Geometrie | getFactory, getGenerators, getExtractor, getBelts, getCables, getTrainRails, getTrainStation, getResourceNode, getHUBTerminal | `GEO_INTERVAL`, Standard 30 min |
 | Laufende Werte | aus Prometheus, oder ohne `PROM_URL` getPower, getProdStats, getFactory, getExtractor, getSessionInfo, getPlayer | `LIVE_INTERVAL`, Standard 30 s |
 | Züge und Spieler | getTrains, getPlayer | `TRAIN_INTERVAL`, Standard 10 s |
-| Lager | getStorageInv | `LAGER_INTERVAL`, Standard 60 s |
+| Lager und Brennstoff der Kraftwerke | getStorageInv, getGenerators | `LAGER_INTERVAL`, Standard 60 s |
 | Weltraumlift und Meilensteine | getSpaceElevator, getSchematics (rund 1 MB) | `ZIELE_INTERVAL`, Standard 10 min |
 
 Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json`, `zuege.json`, `lager.json` und `ziele.json` mit wenigen KB.

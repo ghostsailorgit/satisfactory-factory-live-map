@@ -10,7 +10,8 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
   - Icons: nach jedem Geometrie-Abruf lädt der Sammler fehlende Icons aus der öffentlichen Sammlung von
     SatisfactoryTools (ICON_SOURCE) in ICON_DIR und liefert sie selbst aus. Der Browser lädt nichts von außen.
     Eigene Bilder in site/icons/ (icons-einlesen.py) haben Vorrang. ICON_SOURCE=off schaltet das ab.
-  - Lager: alle LAGER_INTERVAL Sekunden getStorageInv (Inhalt, Ort und Belegung jeder Kiste).
+  - Lager: alle LAGER_INTERVAL Sekunden getStorageInv (Inhalt, Ort und Belegung jeder Kiste) und
+    getGenerators (Brennstoff im Puffer jedes Kraftwerks).
   - Ziele: alle ZIELE_INTERVAL Sekunden getSpaceElevator und getSchematics (groß, ändert sich selten).
   - Namen in SPRACHE (Standard de): einmalig über die Sprachverweise des Satisfactory-Wikis, danach aus dem Cache.
     SPRACHE=en lässt die Namen wie im Spiel.
@@ -434,16 +435,28 @@ def build_lager():
         kisten.append({"n": k.get("Name", "?"), "x": m(k["location"]["x"]), "y": m(k["location"]["y"]),
                        "rot": round(k["location"].get("rotation", 0)), "slots": k.get("Slots", 0),
                        "belegt": k.get("SlotsUsed", 0), "inv": sorted(inv.items(), key=lambda t: -t[1])})
+    # Kraftwerke: Brennstoff im Puffer, Energie je Einheit (MJ) und ob Wasser fehlt – ändert sich schneller als die Geometrie
+    kraftwerke, brennwerte = [], {}
+    for g in frm("getGenerators"):
+        energie = {f["Name"]: f["Amount"] for f in g.get("AvailableFuel", [])}
+        brennwerte.setdefault(g.get("Name", "?"), energie)
+        brennstoff = next((f for f in g.get("FuelInventory", []) if f["Name"] in energie and f.get("Amount", 0) > 0), None)
+        zusatz = g.get("Supplement") or {}
+        kraftwerke.append({"n": g.get("Name", "?"), "x": m(g["location"]["x"]), "y": m(g["location"]["y"]),
+                           "cap": round(g.get("ProductionCapacity", 0), 1),
+                           "f": brennstoff["Name"] if brennstoff else "", "menge": round(brennstoff["Amount"], 1) if brennstoff else 0,
+                           "e": energie.get(brennstoff["Name"]) if brennstoff else None,
+                           "wasser": (zusatz.get("Amount", 0) > 0) if zusatz.get("Capacity") else None})
     isc = lambda n, a: round(a / stapel[n] / ISC_PLAETZE, 3) if stapel.get(n) else None
     belegt = sum(k["belegt"] for k in kisten)
     plaetze = sum(k["slots"] for k in kisten)
-    write("lager.json", {"stand": int(time.time()), "kisten": kisten,
+    write("lager.json", {"stand": int(time.time()), "kisten": kisten, "kraftwerke": kraftwerke, "brennwerte": brennwerte,
                          "isc": {"plaetze": ISC_PLAETZE, "belegt": round(belegt / ISC_PLAETZE, 2),
                                  "gesamt": round(plaetze / ISC_PLAETZE, 2)},
                          # [Name, Menge, Kisten, Menge in Industrial Storage Containern] – größter Platzbedarf zuerst
                          "summe": sorted(([n, a, wo[n], isc(n, a)] for n, a in summe.items()),
                                          key=lambda t: -(t[3] if t[3] is not None else t[1] / 1e6))})
-    uebersetze(set(summe) | {k["n"] for k in kisten})
+    uebersetze(set(summe) | {k["n"] for k in kisten} | {f for e in brennwerte.values() for f in e})
 
 
 def build_ziele():

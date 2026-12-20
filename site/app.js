@@ -99,6 +99,7 @@ function zeichne() {
     const c = el('circle', { cx: g.x, cy: g.y, r: g.n.includes('Biomass') ? 3 : 6, class: 'kraftwerk' }, schichten.maschinen);
     c.dataset.tipp = `${dt(g.n)}|${fmt(g.cap)} MW`;
     c.dataset.ico = g.n;
+    c.dataset.pos = key(g.x, g.y);
   }
   for (const e of geo.extractors) {
     const p = el('path', { d: `M${e.x} ${e.y - 6}L${e.x + 5.5} ${e.y + 4}L${e.x - 5.5} ${e.y + 4}Z`, class: 'foerderer' }, schichten.maschinen);
@@ -560,6 +561,8 @@ function engpaesse() {
     for (const [i, v] of Object.entries(m.inMax || {})) bedarf[i] = (bedarf[i] || 0) + v;
   }
   for (const e of geo.extractors) { angebot[e.r] = (angebot[e.r] || 0) + e.max; (foerderer[e.r] ||= []).push(e); }
+  const fuerStrom = {}; // Brennstoff der Kraftwerke bei Volllast
+  for (const g of kraftwerksGruppen()) if (g.f) { bedarf[g.f] = (bedarf[g.f] || 0) + g.bedarf; fuerStrom[g.f] = (fuerStrom[g.f] || 0) + g.bedarf; }
   const frei = {};
   geo.nodes.forEach((n) => { if (!n.e) (frei[n.t] ||= []).push(n); });
   const hub = geo.hub || { x: 0, y: 0 };
@@ -567,7 +570,7 @@ function engpaesse() {
   for (const [item, b] of Object.entries(bedarf)) {
     const fehlt = b - (angebot[item] || 0);
     if (fehlt < 0.5) continue;
-    const z = { item, b, a: angebot[item] || 0, fehlt, anteil: fehlt / b };
+    const z = { item, b, a: angebot[item] || 0, fehlt, anteil: fehlt / b, strom: fuerStrom[item] || 0 };
     const vorbild = hersteller[item] && haeufigste(hersteller[item], (m) => `${m.n}|${m.r}`);
     const quelle = foerderer[item] && haeufigste(foerderer[item], (e) => e.n);
     if (vorbild) {
@@ -599,7 +602,7 @@ function engpaesse() {
     b.addEventListener('click', () => { $('#suche').value = dtm(z.item); suche(true); });
     const p = document.createElement('p');
     p.className = 'engpass-detail';
-    let text = `${fmt(z.b)} / min gebraucht, ${fmt(z.a)} möglich.`;
+    let text = `${fmt(z.b)} / min gebraucht${z.strom ? ` (${z.strom >= z.b - 0.5 ? 'alles für Kraftwerke' : `${fmt(z.strom)} davon für Kraftwerke`})` : ''}, ${fmt(z.a)} möglich.`;
     if (z.dafuer?.length) text += ` Die zusätzlichen Maschinen brauchen ${z.dafuer.map(([i, v]) => `${fmt(v)} ${dtm(i)}`).join(' und ')} pro Minute.`;
     else if (z.typ && z.je) text += ` Je ${dt(z.typ)} ${fmt(z.je)} / min.`;
     if (z.roh) text += z.frei?.length ? ` Frei: ${z.frei.length} ${z.frei.length === 1 ? 'Vorkommen' : 'Vorkommen'}, das nächste ${REINHEIT[z.frei[0].p] || z.frei[0].p} und ${fmt(z.frei[0].ab)} m vom HUB.` : ' Rund um die Fabrik ist kein Vorkommen mehr frei.';
@@ -609,6 +612,62 @@ function engpaesse() {
   }
   $('#engpass-leer').hidden = zeilen.length > 0;
   kuerze(liste, $('#engpass-mehr'), 'engpass', 4, ['weiterer Engpass', 'weitere Engpässe']);
+}
+
+/* ---------------------------------------------------------------- Kraftwerke: Brennstoff, Vorrat und Nachschub */
+function kraftwerksGruppen() {
+  if (!lager?.kraftwerke) return [];
+  const gruppen = new Map();
+  for (const k of lager.kraftwerke) { if (!gruppen.has(k.n)) gruppen.set(k.n, []); gruppen.get(k.n).push(k); }
+  return [...gruppen].map(([n, liste]) => {
+    const mit = liste.filter((k) => k.f);
+    const f = haeufigste(mit, (k) => k.f)?.f || '';
+    const e = f ? lager.brennwerte?.[n]?.[f] : null;
+    return {
+      n, liste, f, e, mw: liste.reduce((s, k) => s + k.cap, 0),
+      bedarf: e ? liste.reduce((s, k) => s + (k.cap * 60) / e, 0) : 0, // Brennstoff pro Minute, wenn alle voll laufen
+      leer: liste.filter((k) => !k.f), ohneWasser: liste.filter((k) => k.wasser === false),
+      reicht: mit.length ? Math.min(...mit.map((k) => (k.menge * (k.e || e)) / k.cap)) : 0, // Sekunden bis zum ersten leeren Puffer
+    };
+  }).sort((a, b) => b.mw - a.mw);
+}
+const spanne = (s) => (s < 90 ? `${fmt(Math.max(1, Math.round(s)))} Sekunden` : s < 5400 ? `${fmt(Math.round(s / 60))} Minuten` : `${fmt(s / 3600, 1)} Stunden`);
+function zeichneKraftwerke() {
+  if (!lager?.kraftwerke || !schichten.maschinen) return;
+  const stand = new Map(lager.kraftwerke.map((k) => [key(k.x, k.y), k]));
+  schichten.maschinen.querySelectorAll('circle.kraftwerk').forEach((c) => {
+    const k = stand.get(c.dataset.pos);
+    if (!k) return;
+    const leer = !k.f || k.wasser === false;
+    c.classList.toggle('leer', leer);
+    c.dataset.tipp = `${dt(k.n)}|${fmt(k.cap)} MW, ${!k.f ? 'ohne Brennstoff' : `${fmt(k.menge)} ${k.menge === 1 ? dt(k.f) : dtm(k.f)} im Puffer`}${k.wasser === false ? ', ohne Wasser' : ''}`;
+  });
+  const liste = $('#kraftwerk-liste');
+  liste.replaceChildren();
+  for (const g of kraftwerksGruppen()) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.innerHTML = '<span></span><small></small>';
+    b.firstChild.textContent = stueckzahl(g.liste.length, g.n);
+    const ico = iconImg(g.n);
+    if (ico) b.firstChild.prepend(ico);
+    b.lastChild.textContent = `${fmt(g.mw)} MW`;
+    const probleme = [...new Set([...g.leer, ...g.ohneWasser])];
+    b.title = probleme.length ? 'Die ohne Brennstoff oder Wasser im Plan zeigen' : `${dtm(g.n)} im Plan zeigen`;
+    b.addEventListener('click', () => markiereAlles({ anlagen: probleme.length ? probleme : g.liste }));
+    const p = document.createElement('p');
+    p.className = 'engpass-detail';
+    const saetze = [];
+    if (g.f) {
+      const kann = live?.products?.[g.f]?.cap || 0;
+      saetze.push(`${dt(g.f)}: bei Volllast ${fmt(g.bedarf, g.bedarf < 10 ? 1 : 0)} / min nötig, die Fabrik schafft bis ${fmt(kann, kann < 10 ? 1 : 0)}.`);
+      if (kann < g.bedarf * 0.98) saetze.push(`Der Vorrat in den Kraftwerken reicht bei Volllast ${spanne(g.reicht)}.`);
+    }
+    if (g.leer.length) saetze.push(`${g.leer.length === g.liste.length ? 'Alle' : fmt(g.leer.length)} ohne Brennstoff.`);
+    if (g.ohneWasser.length) saetze.push(`${g.ohneWasser.length === g.liste.length ? 'Alle' : fmt(g.ohneWasser.length)} ohne Wasser.`);
+    p.textContent = saetze.join(' ');
+    if (probleme.length || (g.f && (live?.products?.[g.f]?.cap || 0) < g.bedarf * 0.98)) b.classList.add('achtung');
+    li.append(b, p); liste.appendChild(li);
+  }
 }
 
 /* ---------------------------------------------------------------- Nächste Ziele: Weltraumlift und Meilensteine */
@@ -769,7 +828,7 @@ function zeichneLager() {
 }
 const markiereKisten = (idx) => markiereAlles({ kisten: idx });
 async function ladeLager() {
-  try { lager = await lade('lager.json'); zeichneLager(); zeichneZiele(); fuelleVorschlaege(); } catch { /* nächster Versuch in einer Minute */ }
+  try { lager = await lade('lager.json'); zeichneLager(); zeichneKraftwerke(); zeichneZiele(); if (live) engpaesse(); fuelleVorschlaege(); } catch { /* nächster Versuch in einer Minute */ }
 }
 
 async function ladeZuege() {
@@ -786,6 +845,7 @@ async function aktualisiere(mitKarte) {
     }
     live = await lade('live.json');
     tafel();
+    zeichneKraftwerke();
     zeichneZiele();
     if (ansicht === 'fluss') fluss();
   } catch (e) {

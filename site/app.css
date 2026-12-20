@@ -144,6 +144,7 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .kiste.leer { stroke-dasharray: 3 2; }
 .kiste:hover, .kiste.markiert { stroke: var(--ficsit); stroke-width: 3; }
 .kraftwerk { fill: var(--strom); stroke: var(--grund); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.kraftwerk.leer { fill: var(--grund); stroke: var(--krit); stroke-width: 2; }
 .foerderer { fill: var(--roh); stroke: var(--grund); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .vorkommen { fill: none; stroke: var(--roh); stroke-width: 1.2; opacity: .6; vector-effect: non-scaling-stroke; }
 .vorkommen.genutzt { opacity: .25; }
@@ -245,6 +246,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 .engpass-detail { margin: 0 2px 9px; font-size: 13px; line-height: 1.4; color: var(--leise); }
 .ziel small { color: var(--leise); }
 .ziel button.erledigt small { color: var(--gut); }
+.ziel button.achtung small { color: var(--warn); }
 .meilensteine li { padding: 9px 2px 0; }
 .ziel-kopf { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-weight: 500; }
 .ziel-kopf small { color: var(--leise); white-space: nowrap; font-weight: 400; }
