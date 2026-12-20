@@ -1,5 +1,6 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneFluss } from './fluss.js';
+import { mehrzahl } from './sprache.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (s) => document.querySelector(s);
@@ -32,6 +33,11 @@ let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [],
 // Anzeigenamen in der eingestellten Sprache (namen.json vom Sammler); intern bleiben die Spielnamen
 let namen = {};
 const dt = (n) => namen[n] || n;
+// Mehrzahl für Listen mit Mengen und für Zählungen („Schrauben 2.000“, „3 Konstruktoren stehen“) – nur auf Deutsch
+const deutsch = () => (live?.sprache ?? 'de') === 'de';
+// Mehrzahl nur für Namen, die das Wiki auf Deutsch kennt – englisch gebliebene („SAM Fluctuator“) bleiben unverändert
+const dtm = (n) => (deutsch() && namen[n] ? mehrzahl(namen[n]) : dt(n));
+const stueckzahl = (n, name) => (deutsch() ? `${fmt(n)} ${n === 1 ? dt(name) : dtm(name)}` : `${fmt(n)} × ${dt(name)}`);
 const schichten = {};
 
 function el(name, attrs = {}, parent) {
@@ -107,6 +113,7 @@ function zeichne() {
     el('text', { x: geo.hub.x + 20, y: geo.hub.y + 5, class: 'hub-text' }, schichten.maschinen).textContent = 'HUB';
   }
   schichten.lager = el('g', {}, svg);
+  schichten.marken = el('g', { class: 'marken' }, svg);
   schichten.spieler = el('g', {}, svg);
   document.querySelectorAll('[data-ebene]').forEach((c) => schichten[c.dataset.ebene].classList.toggle('aus', !c.checked));
   schichten.maschinen.after(schichten.bahn);
@@ -114,6 +121,7 @@ function zeichne() {
   zeichneZuege();
   zeichneSpieler();
   zeichneLager();
+  zeichneMarken();
   vorkommenTafel();
   fuelleVorschlaege();
 }
@@ -199,7 +207,7 @@ window.addEventListener('resize', () => { if (vb) setze(vb); if (ansicht === 'fl
 
 /* ---------------------------------------------------------------- Ansicht: Lageplan oder Produktionsketten */
 let ansicht = 'karte';
-const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, iconUrl, dt, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
+const fluss = () => live && zeichneFluss($('#fluss'), live.kette || [], live.products, iconUrl, dtm, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 90); // am Handy breiter als der Schirm: seitlich wischen
 document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('click', () => {
   ansicht = b.dataset.ansicht;
   document.querySelectorAll('[data-ansicht]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
@@ -219,14 +227,14 @@ function tippZeigen(e) {
     const pc = live?.eff[key(m.x, m.y)];
     titel = m.r ? `${dt(m.n)}: ${dt(m.r)}` : dt(m.n);
     text = `${ZUSTAND[zustandVon(m)]}${pc != null && m.r ? ` (${fmt(pc)} %)` : ''}` +
-      (m.out.length ? `<br>${m.out.map((o) => `${esc(dt(o))}: bis ${fmt(m.max[o], 1)}/min`).join('<br>')}` : '') +
-      (m.in.length ? `<br><span>aus ${m.in.map((x) => esc(dt(x))).join(', ')}</span>` : '');
+      (m.out.length ? `<br>${m.out.map((o) => `${esc(dtm(o))}: bis ${fmt(m.max[o], 1)}/min`).join('<br>')}` : '') +
+      (m.in.length ? `<br><span>aus ${m.in.map((x) => esc(dtm(x))).join(', ')}</span>` : '');
   } else if (t.dataset?.k != null) {
     const k = lager.kisten[+t.dataset.k];
     titel = dt(k.n);
     text = `${k.belegt} von ${k.slots} Plätzen belegt` + k.inv.map(([n, a]) => {
       const u = iconUrl(n);
-      return `<br>${u ? `<img class="ico" src="${esc(u)}" alt="">` : ''}${esc(dt(n))}: ${fmt(a)}`;
+      return `<br>${u ? `<img class="ico" src="${esc(u)}" alt="">` : ''}${esc(dtm(n))}: ${fmt(a)}`;
     }).join('');
   } else if (t.closest?.('[data-tipp]')) {
     [titel, text] = t.closest('[data-tipp]').dataset.tipp.split('|');
@@ -255,11 +263,22 @@ function markiereAlles({ maschinen = [], kisten = [], vorkommen = [] } = {}) {
     if (liste.length && !c.checked) { c.checked = true; schichten[ebene].classList.remove('aus'); }
   }
   const pkt = [...maschinen.map((i) => geo.machines[i]), ...kisten.map((i) => lager.kisten[i]), ...vorkommen.map((i) => geo.nodes[i])];
+  zeichneMarken(pkt);
   if (!pkt.length) return;
   const xs = pkt.map((p) => p.x), ys = pkt.map((p) => p.y);
-  passe(Math.min(...xs) - 50, Math.min(...ys) - 50, Math.max(...xs) + 50, Math.max(...ys) + 50);
+  // Rand: mindestens 50 m, bei weit verteilten Treffern ein Fünftel der Spanne – so liegt nichts unter Leiste oder Ebenen
+  const rand = Math.max(50, 0.2 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)));
+  passe(Math.min(...xs) - rand, Math.min(...ys) - rand, Math.max(...xs) + rand, Math.max(...ys) + rand);
 }
 const markiere = (idx) => markiereAlles({ maschinen: idx });
+// Ringe in fester Bildschirmgröße: Markiertes bleibt sichtbar, auch wenn die Treffer weit auseinander liegen
+let marken = [];
+function zeichneMarken(pkt = marken) {
+  marken = pkt;
+  if (!schichten.marken) return;
+  schichten.marken.replaceChildren();
+  for (const p of pkt) el('circle', { cx: p.x, cy: p.y, class: 'marke' }, schichten.marken);
+}
 
 const offen = { steht: false, prod: false, lager: false, vorkommen: false };
 function kuerze(liste, knopf, wer, n, wort) {
@@ -322,7 +341,7 @@ function tafel() {
     b.firstChild.textContent = dt(rezept);
     const ico = iconImg(geo.machines[idx[0]].out[0] || typ);
     if (ico) b.firstChild.prepend(ico);
-    b.lastChild.textContent = `${idx.length} × ${dt(typ)} steht · zeigen`;
+    b.lastChild.textContent = `${stueckzahl(idx.length, typ)} ${idx.length === 1 ? 'steht' : 'stehen'} · zeigen`;
     b.addEventListener('click', () => markiere(idx));
     li.appendChild(b); liste.appendChild(li);
   });
@@ -339,10 +358,10 @@ function tafel() {
     li.innerHTML = `<span class="name"></span><b>${fmt(p.prod, p.prod < 10 ? 1 : 0)}</b>
       <span class="bar"><span style="width:${Math.min(100, ((p.prod || 0) / Math.max(p.cap || 0, 1)) * 100)}%"></span></span>
       <span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? `${fmt(-netto, 1)} pro Minute zu wenig` : netto > 1 ? `${fmt(netto, 1)} übrig` : 'wird ganz verbraucht'} · möglich ${fmt(p.cap, 0)}</span>`;
-    li.querySelector('.name').textContent = dt(name);
+    li.querySelector('.name').textContent = dtm(name);
     li.tabIndex = 0; li.classList.add('klickbar');
-    li.title = `${dt(name)}: Hersteller, Lager und Vorkommen im Plan zeigen`;
-    const zeig = () => { $('#suche').value = dt(name); suche(true); };
+    li.title = `${dtm(name)}: Hersteller, Lager und Vorkommen im Plan zeigen`;
+    const zeig = () => { $('#suche').value = dtm(name); suche(true); };
     li.addEventListener('click', zeig);
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter') zeig(); });
     const ico = iconImg(name);
@@ -440,8 +459,9 @@ function suche(zoomen) {
   const q = $('#suche').value.trim().toLowerCase(), aus = $('#such-ergebnis');
   if (!q || !geo) { aus.hidden = true; markiereAlles(); return; }
   const namen = alleNamen();
-  const genau = namen.filter((n) => dt(n).toLowerCase() === q || n.toLowerCase() === q);
-  const gefunden = genau.length ? genau : namen.filter((n) => dt(n).toLowerCase().includes(q) || n.toLowerCase().includes(q));
+  const formen = (n) => [dt(n), dtm(n), n].map((x) => x.toLowerCase()); // Einzahl, Mehrzahl, Spielname
+  const genau = namen.filter((n) => formen(n).includes(q));
+  const gefunden = genau.length ? genau : namen.filter((n) => formen(n).some((f) => f.includes(q)));
   const t = { maschinen: [], kisten: [], vorkommen: [] };
   for (const n of gefunden) { const x = treffer(n); for (const k in t) t[k].push(...x[k]); }
   for (const k in t) t[k] = [...new Set(t[k])];
@@ -451,7 +471,7 @@ function suche(zoomen) {
   if (t.vorkommen.length) teile.push(anzahl(t.vorkommen.length, 'Vorkommen', 'Vorkommen'));
   aus.hidden = false;
   aus.textContent = !gefunden.length ? 'Nichts gefunden'
-    : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dt).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dt).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
+    : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dtm).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dtm).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
   if (zoomen) markiereAlles(t);
 }
 function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; }
@@ -516,13 +536,13 @@ function zeichneLager() {
   for (const [name, menge, wo, alsIsc] of lager.summe) {
     const li = document.createElement('li'), b = document.createElement('button');
     b.type = 'button'; b.innerHTML = '<span></span><small></small>';
-    b.firstChild.textContent = dt(name);
+    b.firstChild.textContent = dtm(name);
     const ico = iconImg(name);
     if (ico) b.firstChild.prepend(ico);
     b.lastChild.innerHTML = '<b></b> · <span></span>';
     b.lastChild.firstChild.textContent = inIsc(alsIsc);
     b.lastChild.lastChild.textContent = `${fmt(menge)} Stück`;
-    b.title = `${dt(name)}: ${fmt(menge)} Stück, liegt in ${wo.length === 1 ? 'einem Behälter' : `${wo.length} Behältern`} – Klick zeigt sie im Plan`;
+    b.title = `${dtm(name)}: ${fmt(menge)} Stück, liegt in ${wo.length === 1 ? 'einem Behälter' : `${wo.length} Behältern`} – Klick zeigt sie im Plan`;
     b.addEventListener('click', () => markiereKisten(wo));
     li.appendChild(b); liste.appendChild(li);
   }

@@ -147,6 +147,8 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .foerderer { fill: var(--roh); stroke: var(--grund); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .vorkommen { fill: none; stroke: var(--roh); stroke-width: 1.2; opacity: .6; vector-effect: non-scaling-stroke; }
 .vorkommen.genutzt { opacity: .25; }
+.marken { pointer-events: none; }
+.marke { fill: none; stroke: var(--ficsit); stroke-width: 2.5; vector-effect: non-scaling-stroke; r: calc(var(--mpx, 1) * 13px); }
 .vorkommen.markiert { stroke: var(--ficsit); stroke-width: 3; opacity: 1; }
 .hub { fill: none; stroke: var(--text); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .hub-text { fill: var(--text); font: 600 calc(var(--mpx, 1) * 15px) "Barlow Condensed", sans-serif; }

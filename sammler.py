@@ -229,7 +229,7 @@ def uebersetze(namen):
                               [z for z, v in zielwiki().items() if ll & v]
                     ziel = treffer[0] if len(treffer) == 1 else ""
                 ziel = ziel.split("#")[0].strip()
-                if ziel and ziel != n:
+                if ziel:  # auch gleichlautende (Rotor = Rotor): so weiß die Seite, dass es ein deutscher Name ist
                     bekannt[n] = ziel
                     neu += 1
                 else:
@@ -357,6 +357,7 @@ def build_live_frm():
     s = s[0] if isinstance(s, list) else s
     players = sum(1 for p in frm("getPlayer") if p.get("Online"))
     write("live.json", {
+        "sprache": SPRACHE,
         "stand": int(time.time()), "session": s.get("SessionName"), "running": True, "paused": bool(s.get("IsPaused")),
         "players": players, "tick": None, "tier": None, "playtime": s.get("TotalPlayDuration"), "lastPlayed": None,
         "sinkPoints": None, "products": products, "eff": eff, "kette": kette(eff, products),
@@ -381,6 +382,7 @@ def build_live():
         for r in prom(metric):
             circuits.setdefault(r["metric"].get("circuit_id", "?"), {})[metric] = round(float(r["value"][1]), 1)
     write("live.json", {
+        "sprache": SPRACHE,
         "stand": int(time.time()),
         "session": next((r["metric"].get("session_name") for r in prom("items_produced_per_min")[:1]), None),
         "running": scalar('satisfactory_game_running', 0) == 1,
