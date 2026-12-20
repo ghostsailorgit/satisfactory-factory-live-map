@@ -1,6 +1,6 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneFluss } from './fluss.js';
-import { zeichneKette, endprodukte } from './ketten.js';
+import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl } from './sprache.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -365,9 +365,12 @@ function fluss() {
     knopf(e.n, dtm(e.n), e.n, [...sub].some(kettenMangel));
   }
   knopf('alles', 'Alles');
-  $('#wasser').setAttribute('aria-checked', String(mitWasser));
   // Inhalt
   const alles = gewaehlteKette === 'alles';
+  // Der Schalter erscheint nur, wo Wasser im Bild etwas ändert: in „Alles“ oder bei Ketten, die Wasser brauchen
+  const wasserWirkt = alles ? kette.some(([a]) => a === 'Water') : nutztWasser(kette, gewaehlteKette);
+  $('#wasser').hidden = !wasserWirkt;
+  $('#wasser').setAttribute('aria-checked', String(mitWasser));
   $('#fluss').toggleAttribute('hidden', !alles); $('#ketten').hidden = alles; // SVG kennt .hidden nicht, nur das Attribut
   const ohneWasser = mitWasser ? kette : kette.filter(([a]) => a !== 'Water');
   if (alles) {
@@ -379,7 +382,7 @@ function fluss() {
     });
   }
   // Strom: Brennstoff gehört zu den Kraftwerken, hier nur als Satz
-  const strom = ohneWasser.filter(([, b, v]) => b === 'Kraftwerke' && v > 0.05);
+  const strom = kette.filter(([a, b, v]) => b === 'Kraftwerke' && v > 0.05 && a !== 'Water'); // Kühlwasser gehört zu den Kraftwerken
   const satz = $('#ketten-strom');
   satz.replaceChildren();
   if (strom.length && !alles) {

@@ -21,7 +21,7 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
 - **Produktionsketten:** Oben stehen die Endprodukte, also alles, was ins Lager geht. Ein roter Punkt zeigt, dass in dieser Kette etwas fehlt. Ein Klick zeigt die Kette von den Rohstoffen bis zum Endprodukt.
   - Jede Stufe ist eine Karte mit Menge pro Minute, Anzahl der Maschinen und dem, was fehlt. Ein Klick auf eine Karte zeigt die Maschinen im Lageplan.
   - Die Linien tragen die Menge. Ihre Breite wächst mit der Wurzel der Menge, damit 2.000 Schrauben nicht alles andere erdrücken. Rot heißt, beim Lieferanten fehlt schon etwas.
-  - Wasser bleibt ausgeblendet, bis man den Schalter **Wasser** einschaltet. Brennstoff für die Kraftwerke steht als Satz unter der Kette.
+  - Wasser bleibt ausgeblendet, bis man den Schalter **Wasser** einschaltet. Der Schalter erscheint nur, wo er etwas ändert: in „Alles“ und bei Ketten, die Wasser brauchen. Brennstoff für die Kraftwerke steht als Satz unter der Kette.
   - **Alles** zeigt die ganze Fabrik als Flussdiagramm (Sankey). Fährt man über einen Knoten, leuchtet die ganze Kette auf.
   - Am Handy stehen die Karten untereinander, jede Karte nennt ihre Zufuhr.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.

@@ -25,6 +25,12 @@ function vorgaenger(links, ziel) {
   return drin;
 }
 
+// Braucht diese Kette Wasser? Nur dann lohnt der Schalter
+export function nutztWasser(kette, ziel) {
+  const links = kette.filter(([a, b]) => !SENKEN.includes(b));
+  return vorgaenger(links, ziel).has('Water');
+}
+
 // Endprodukte: was ins Lager geht, die längsten Ketten zuerst
 export function endprodukte(kette, mitWasser) {
   const links = kette.filter(([a, b]) => !SENKEN.includes(b) && (mitWasser || a !== 'Water'));
