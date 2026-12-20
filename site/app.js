@@ -283,6 +283,7 @@ let pinchAbstand = 0;
 let antippen = null;
 svg.addEventListener('pointerdown', (e) => {
   antippen = zeiger.size ? null : { target: e.target, x: e.clientX, y: e.clientY, t: performance.now() };
+  if (handy() && !zeiger.size) { $('#ebenen').open = false; if (!$('#vt-auf').hidden) klappVerteilung(true); } // Platz für die Karte
   if (zeiger.size) $('#tipp').hidden = true; // zweiter Finger: Zoomen
   e.preventDefault(); getSelection()?.removeAllRanges(); // markierter Text würde sonst als Ziehen-und-Ablegen das Verschieben abbrechen
   if (folgeZug) { folgeZug = null; zeichneZuege(); } svg.setPointerCapture(e.pointerId); zeiger.set(e.pointerId, e); svg.classList.add('zieht'); });
@@ -677,10 +678,19 @@ function suche(zoomen, markieren = zoomen) {
   if (t.vorkommen.length) teile.push(anzahl(t.vorkommen.length, 'Vorkommen', 'Vorkommen'));
   aus.hidden = false;
   zeigeVerteilung(gefunden.length === 1 ? gefunden[0] : null);
+  $('#vt-auf').hidden = $('#verteilung').hidden;
+  klappVerteilung(handy());
   $('#such-zeile').textContent = !gefunden.length ? 'Nichts gefunden'
     : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dtm).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dtm).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
   if (markieren) markiereAlles(t, zoomen);
 }
+// Am Handy verdeckt die Verteilung sonst die halbe Karte: dort erst auf Wunsch aufklappen
+const handy = () => matchMedia('(max-width: 860px)').matches;
+function klappVerteilung(zu) {
+  $('#such-ergebnis').classList.toggle('zu', zu);
+  $('#vt-auf').setAttribute('aria-expanded', String(!zu));
+}
+$('#vt-auf').addEventListener('click', () => klappVerteilung($('#vt-auf').getAttribute('aria-expanded') === 'true'));
 function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; zeigeVerteilung(null); merkeAdresse(); }
 function fuelleVorschlaege() {
   const dl = $('#such-vorschlaege');

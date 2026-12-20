@@ -31,7 +31,11 @@
       <input type="search" id="suche" list="such-vorschlaege" placeholder="Suchen …" aria-label="Gegenstand, Maschine oder Rohstoff im Plan suchen" autocomplete="off" enterkeyhint="search">
       <datalist id="such-vorschlaege"></datalist>
     </div>
-    <div id="such-ergebnis" class="such-ergebnis nur-karte" hidden><p id="such-zeile" role="status"></p><div id="verteilung" class="verteilung" hidden></div></div>
+    <div id="such-ergebnis" class="such-ergebnis nur-karte" hidden>
+      <p id="such-zeile" role="status"></p>
+      <button type="button" id="vt-auf" class="vt-auf" aria-expanded="true" aria-controls="verteilung" hidden>Woher und wohin</button>
+      <div id="verteilung" class="verteilung" hidden></div>
+    </div>
     <details class="ebenen nur-karte" id="ebenen" open>
       <summary>Ebenen</summary>
       <label><input type="checkbox" data-ebene="baender" checked><i class="k k-band"></i>Bänder</label>

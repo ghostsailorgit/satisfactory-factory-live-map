@@ -37,6 +37,7 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
 - **Deutsche Namen:** Gegenstände, Maschinen und Rohstoffe heißen wie in der deutschen Spielfassung (siehe [Namen](#namen)).
 - **Suche:** Ein Gegenstand, eine Maschine oder ein Rohstoff, auf Deutsch oder Englisch. Der Plan zeigt, welche Maschinen ihn herstellen, in welchen Behältern er liegt und wo es Vorkommen gibt. Ein Klick auf ein Produkt in der Liste macht dasselbe.
   - Zu jedem Gegenstand zeigt die Suche, woher er kommt und wohin er geht. Gemeint ist die Menge pro Minute bei Volllast, je Maschinenart und Rezept, einschließlich der Kraftwerke. Darunter steht, was übrig bleibt oder fehlt. Beispiel Kohle: 1.200 aus den Minern, 540 an die Gießereien, 240 an die Kraftwerke, 420 übrig.
+  - Am Handy ist diese Aufstellung zugeklappt, damit die Karte frei bleibt. „Woher und wohin“ klappt sie auf. Ein Tipp auf die Karte klappt sie und die Ebenen wieder zu.
   - Ein Klick auf eine Zeile zeigt genau diese Maschinen im Plan.
 - **Freie Vorkommen:** Welche Rohstoffe rund um die Fabrik noch frei sind, nach Reinheit und Entfernung zum HUB. Ein Klick zeigt sie im Plan.
 - **Teilbare Links:** Die Adresse merkt sich Ausschnitt, Suche und Ansicht. „Diesen Ausschnitt teilen“ kopiert den Link, am Handy öffnet sich das Teilen-Menü.

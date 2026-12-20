@@ -256,6 +256,12 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .such-ergebnis { position: absolute; top: 104px; left: 14px; max-width: min(460px, calc(100% - 28px)); margin: 0; padding: 6px 10px;
   border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); color: var(--leise); font-size: 14px; }
 .such-ergebnis p { margin: 0; }
+.vt-auf { display: flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 0; border: 0; background: none; color: var(--text); font-size: 13px; cursor: pointer; }
+.vt-auf[hidden] { display: none; }
+.vt-auf::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.vt-auf[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
+.vt-auf:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2px; }
+.such-ergebnis.zu .verteilung { display: none; }
 .verteilung { margin-top: 6px; border-top: 1px solid var(--linie); padding-top: 4px; font-size: 13px; }
 .verteilung ul { list-style: none; margin: 0; padding: 0; }
 .verteilung .vt-kopf { margin: 6px 0 2px; color: var(--leise); }
