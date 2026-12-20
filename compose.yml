@@ -1,4 +1,4 @@
-# Werkplan – Lageplan und Produktionsketten für einen Satisfactory-Dedicated-Server.
+# Werkplan – Lageplan und Produktionsketten für Satisfactory (Dedicated Server oder Einzelspieler).
 # Einstellungen in .env (Vorlage: .env.example). Start: docker compose up -d
 services:
   werkplan:

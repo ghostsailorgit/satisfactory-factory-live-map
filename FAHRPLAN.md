@@ -4,7 +4,7 @@ Vorschläge für die nächsten Releases. Das sind Ideen, keine Zusagen. Sortiert
 
 ## v0.2.0: Ketten und Kühlwasser
 
-Liegt fertig auf `main` und kann jederzeit erscheinen.
+Veröffentlicht, siehe [Release v0.2.0](https://github.com/ghostsailorgit/satisfactory-factory-live-map/releases/tag/v0.2.0).
 
 - **Produktionsketten pro Endprodukt:** Karten je Stufe mit Menge, Maschinen und dem, was fehlt. „Alles“ zeigt weiter das Flussdiagramm, jetzt mit der hergestellten Menge statt der Summe der Zutaten.
 - **Kühlwasser:** Der Wasserbedarf der Kohlegeneratoren zählt bei Kraftwerken, Engpässen und in der Suche mit. Ohne Wasser fällt der Strom genauso aus wie ohne Kohle.
