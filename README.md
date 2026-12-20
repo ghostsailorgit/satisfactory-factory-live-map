@@ -54,7 +54,7 @@ Die Spielgrafiken gehören Coffee Stain Studios, deshalb sind sie **nicht im Rep
 python3 icons-einlesen.py /pfad/zu/bildern     # z. B. aus der eigenen Installation mit FModel exportiert
 ```
 
-Das Skript ordnet die Bilder über den Dateinamen zu. Es erkennt Schreibweisen wie `Iron Plate.png`, `iron-plate.png`, `IconDesc_IronPlates_256.png` oder `Desc_IronPlate_C.png`. Am Ende meldet es, welche Bilder noch fehlen.
+Das Skript ordnet die Bilder über den Dateinamen zu. Es versteht sowohl Anzeigenamen als auch die internen Klassennamen des Spiels, etwa `Iron Plate.png`, `IconDesc_IronPlates_256.png`, `Desc_IronPlate_C.png` oder `desc-ironplate-c_64.png`. Die letzte Schreibweise nutzen viele Satisfactory-Projekte für ihre Icon-Sammlungen. Am Ende meldet das Skript, welche Bilder noch fehlen.
 
 ## Wie oft der Spielserver gefragt wird
 

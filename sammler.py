@@ -116,6 +116,18 @@ def build_geo():
     res = [{"t": n["Name"], "p": n.get("Purity", ""), "x": m(n["location"]["x"]), "y": m(n["location"]["y"]), "e": bool(n.get("Exploited"))}
            for n in nodes if n.get("NodeType", "Node") in ("Node", "Fracking Core", "Geyser") and near(m(n["location"]["x"]), m(n["location"]["y"]))]
     h = hub[0]["location"] if hub else None
+    # Anzeigename → Klassenname des Spiels (für Icons, die nach Klassennamen benannt sind)
+    klassen = {}
+    for f in factory + extr + gens:
+        klassen.setdefault(f["Name"], f.get("ClassName", ""))
+        for p in f.get("production", []) + f.get("ingredients", []):
+            klassen.setdefault(p["Name"], p.get("ClassName", ""))
+        if f.get("Recipe") and f.get("RecipeClassName", "").startswith("Desc_"):
+            klassen.setdefault(f["Recipe"], f["RecipeClassName"])
+        for p in f.get("FuelInventory", []):
+            klassen.setdefault(p["Name"], p.get("ClassName", ""))
+    for n in nodes:
+        klassen.setdefault(n["Name"], n.get("ClassName", ""))
     fuels = sorted({i["Name"] for g in gens for i in g.get("FuelInventory", [])} |
                    {g["Supplement"]["Name"] for g in gens if g.get("Supplement", {}).get("Name")})
 
@@ -124,7 +136,7 @@ def build_geo():
         "machines": machines, "generators": generators, "extractors": extractors,
         "belts": belt_lines, "cables": cable_lines, "nodes": res,
         "hub": {"x": m(h["x"]), "y": m(h["y"])} if h else None,
-        "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe,
+        "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe, "klassen": {k: v for k, v in klassen.items() if v},
     })
     GEO.update(machines=machines, fuels=fuels)
 

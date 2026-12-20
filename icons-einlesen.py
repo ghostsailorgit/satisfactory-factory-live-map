@@ -4,7 +4,8 @@
 Die Spielgrafiken gehören Coffee Stain Studios und sind deshalb nicht im Repo (site/icons/ steht in .gitignore).
 Woher die Bilder kommen, ist egal – zum Beispiel aus der eigenen Spielinstallation exportiert (FModel) oder
 von Hand gespeichert. Erkannt werden PNG/WEBP, deren Dateiname zum Namen des Gegenstands passt, etwa
-„Iron Plate.png“, „iron-plate.png“, „IconDesc_IronPlates_256.png“ oder „Desc_IronPlate_C.png“.
+„Iron Plate.png“, „iron-plate.png“, „IconDesc_IronPlates_256.png“, „Desc_IronPlate_C.png“ oder
+„desc-ironplate-c_64.png“ (Benennung nach Klassennamen, wie in vielen Satisfactory-Projekten).
 
 Aufruf:  python3 icons-einlesen.py <ordner> [http://localhost:8095]
 Nur Python-Standardbibliothek.
@@ -21,15 +22,19 @@ ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site", "icons")
 def schluessel(name):
     """Vergleichsform: Präfixe/Suffixe aus Spieldateien weg, nur Kleinbuchstaben und Ziffern, ohne End-s."""
     n = os.path.splitext(name)[0]
-    n = re.sub(r"^(IconDesc_|Icon_|Desc_|BP_|Build_)", "", n, flags=re.I)
-    n = re.sub(r"(_\d+|_C|_new)+$", "", n, flags=re.I)
+    n = re.sub(r"^(IconDesc|Icon|Desc|BP|Build)[-_]", "", n, flags=re.I)
+    n = re.sub(r"([-_](\d+|C|new))+$", "", n, flags=re.I)
     n = re.sub(r"[^a-z0-9]", "", n.lower())
     return n[:-1] if n.endswith("s") and len(n) > 3 else n
+
+
+KLASSEN = {}
 
 
 def namen():
     lade = lambda p: json.loads(urllib.request.urlopen(f"{WERKPLAN}/{p}", timeout=20).read())
     geo, live = lade("geo.json"), lade("live.json")
+    KLASSEN.update(geo.get("klassen", {}))
     n = set(live.get("products", {}))
     for m in geo.get("machines", []):
         n.add(m["n"]); n.update(m.get("out", [])); n.update(m.get("in", []))
@@ -49,7 +54,7 @@ def main():
     os.makedirs(ZIEL, exist_ok=True)
     index, fehlt = {}, []
     for name in namen():
-        quelle = dateien.get(schluessel(name))
+        quelle = dateien.get(schluessel(name)) or dateien.get(schluessel(KLASSEN.get(name, "")))
         if not quelle:
             fehlt.append(name)
             continue
