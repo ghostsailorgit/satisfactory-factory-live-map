@@ -50,8 +50,46 @@ function el(name, attrs = {}, parent) {
 const REINHEIT = { Pure: 'rein', Normal: 'normal', Impure: 'unrein' };
 
 /* ---------------------------------------------------------------- Karte zeichnen */
+/* ---------------------------------------------------------------- Spielkarte als Untergrund (aus der eigenen Installation) */
+// Ausschnitt der Weltkarte in Metern (Satisfactory 1.0); am Spielstand geprüft: Bänder enden genau an den Vorkommen
+const WELT = { x: -3246.988, y: -3750, groesse: 7500 };
+let spielkarte = null, mitKarte = false; // spielkarte: { pixel, kacheln } aus karte/karte.json
+function zeichneSpielkarte() {
+  schichten.karte = el('g', { class: 'spielkarte' }, svg);
+  if (!spielkarte) return;
+  el('image', { class: 'uebersicht', x: WELT.x, y: WELT.y, width: WELT.groesse, height: WELT.groesse, preserveAspectRatio: 'none' }, schichten.karte);
+  const n = spielkarte.kacheln, k = WELT.groesse / n;
+  for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+    const img = el('image', { x: WELT.x + x * k, y: WELT.y + y * k, width: k, height: k, preserveAspectRatio: 'none' }, schichten.karte);
+    img.dataset.kachel = `${x}-${y}`;
+  }
+  schaltKarte(mitKarte);
+}
+// Kacheln in voller Auflösung erst laden, wenn die Übersicht zu grob wird, und nur die sichtbaren
+function ladeKacheln() {
+  if (!mitKarte || !spielkarte || !vb || !schichten.karte) return;
+  const ue = schichten.karte.querySelector('.uebersicht'); // auch die Übersicht erst, wenn jemand die Karte einschaltet
+  if (ue && !ue.hasAttribute('href')) ue.setAttribute('href', 'karte/uebersicht.jpg');
+  if (vb.w / svg.clientWidth > (WELT.groesse / spielkarte.pixel) * 3) return;
+  schichten.karte.querySelectorAll('image[data-kachel]:not([href])').forEach((img) => {
+    const x = +img.getAttribute('x'), y = +img.getAttribute('y'), w = +img.getAttribute('width');
+    if (x < vb.x + vb.w && x + w > vb.x && y < vb.y + vb.h && y + w > vb.y) img.setAttribute('href', `karte/kachel-${img.dataset.kachel}.jpg`);
+  });
+}
+function schaltKarte(an) {
+  mitKarte = an && !!spielkarte;
+  $('#spielkarte').setAttribute('aria-checked', mitKarte);
+  svg.classList.toggle('mit-karte', mitKarte);
+  schichten.karte?.classList.toggle('aus', !mitKarte);
+  try { localStorage.setItem('werkplan-spielkarte', mitKarte ? '1' : '0'); } catch { /* privat surfen: nur für diese Sitzung */ }
+  ladeKacheln();
+  merkeAdresse();
+}
+$('#spielkarte').addEventListener('click', () => schaltKarte(!mitKarte));
+
 function zeichne() {
   svg.replaceChildren();
+  zeichneSpielkarte();
   const [x0, y0, x1, y1] = geo.bounds;
   const raster = el('g', {}, svg);
   let d = '';
@@ -155,6 +193,7 @@ function setze(v) {
   const laenge = [5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((l) => l >= ziel * 0.6) || 2000;
   $('#massstab-strich').style.width = `${laenge / mProPx}px`;
   $('#massstab-text').textContent = laenge >= 1000 ? `${laenge / 1000} km` : `${laenge} m`;
+  ladeKacheln();
   merkeAdresse();
 }
 
@@ -170,6 +209,7 @@ function merkeAdresse() {
     if (q) p.set('suche', q);
     if (ansicht === 'fluss') p.set('ansicht', 'fluss');
     if (reiter !== 'lage') p.set('tafel', reiter);
+    if (mitKarte) p.set('karte', 'spiel');
     history.replaceState(null, '', `#${p.toString()}`);
   }, 300);
 }
@@ -182,6 +222,7 @@ function leseAdresse() {
   }
   if (p.get('suche')) { $('#suche').value = p.get('suche'); suche(!ort[2], true); } // mit Ausschnitt: markieren, aber nicht wegzoomen
   if (p.get('ansicht') === 'fluss') $('[data-ansicht=fluss]').click();
+  if (p.get('karte') === 'spiel') schaltKarte(true);
   const r = p.get('tafel') || (REITER.includes(location.hash.slice(1)) ? location.hash.slice(1) : null); // auch alte Links wie #ziele
   if (r) zeigeReiter(r);
 }
@@ -221,7 +262,7 @@ function basis() {
 }
 
 function zoom(faktor, px = svg.clientWidth / 2, py = svg.clientHeight / 2) {
-  const w = Math.min(Math.max(vb.w * faktor, 40), (geo.bounds[2] - geo.bounds[0]) * 3);
+  const w = Math.min(Math.max(vb.w * faktor, 40), mitKarte ? WELT.groesse * 1.4 : (geo.bounds[2] - geo.bounds[0]) * 3); // mit Spielkarte bis zur ganzen Welt
   const f = w / vb.w;
   const mx = vb.x + (px / svg.clientWidth) * vb.w, my = vb.y + (py / svg.clientHeight) * vb.h;
   setze({ x: mx - (mx - vb.x) * f, y: my - (my - vb.y) * f, w, h: vb.h * f });
@@ -1019,6 +1060,11 @@ async function aktualisiere(mitKarte) {
 if (matchMedia('(max-width: 860px)').matches) $('#ebenen').open = false;
 try { icons = await lade('icons/index.json'); } catch { icons = {}; }
 try { namen = await lade('namen.json'); } catch { namen = {}; }
+try { spielkarte = await lade('karte/karte.json'); } catch { spielkarte = null; }
+if (spielkarte) {
+  $('#spielkarte').hidden = false;
+  try { mitKarte = localStorage.getItem('werkplan-spielkarte') === '1'; } catch { mitKarte = false; }
+}
 await aktualisiere(true);
 await ladeLager();
 await ladeZiele();

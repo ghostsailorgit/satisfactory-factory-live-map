@@ -14,6 +14,7 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
 - **Lageplan:** Bänder, Stromleitungen, Gleise und Maschinen, gezeichnet aus den Koordinaten im Spielstand. Es gibt kein Kartenbild aus dem Spiel, die Maschinen haben ihre echte Größe und Ausrichtung.
   - Ein Rahmen zeigt den Zustand jeder Maschine: läuft voll, gedrosselt oder steht.
   - Zoomen geht mit Mausrad oder zwei Fingern.
+  - Der Schalter **Spielkarte** legt die Weltkarte aus dem Spiel darunter. Mit ihr lässt sich bis zur ganzen Welt herauszoomen. Die Karte kommt aus der eigenen Installation (siehe [Icons, Namen und Karte aus dem eigenen Spiel](#icons-namen-und-karte-aus-dem-eigenen-spiel)). Ohne sie bleibt der Schalter verborgen.
   - Ein Tooltip zeigt Rezept, Auslastung und Zutaten.
 - **Produktionsketten:** Ein Flussdiagramm (Sankey) von den Rohstoffen über die Zwischenprodukte bis zu Kraftwerken und Überschuss. Die Breite eines Bands ist die Menge pro Minute. Fährt man über einen Knoten, leuchtet die ganze Kette auf.
 - **Strom:** Verbrauch, Kraftwerksleistung und Spitzenbedarf. Die Seite warnt, wenn die Kraftwerke bei Volllast nicht reichen.
@@ -65,7 +66,7 @@ Die Seite zeigt Icons an vier Stellen:
 
 Die Icons lädt der Sammler **automatisch** aus der öffentlichen Icon-Sammlung von [SatisfactoryTools](https://github.com/greeny/SatisfactoryTools). Er holt dabei nur die Bilder, die in deiner Fabrik vorkommen, und nur einmal. Danach liegen sie im Ordner `cache/icons/` und überstehen Neustarts. Kommt ein neues Produkt hinzu, lädt er dessen Icon beim nächsten Geometrie-Abruf nach. Der Browser selbst lädt nichts von außen.
 
-Die Spielgrafiken gehören Coffee Stain Studios, deshalb sind sie **nicht in diesem Repo**.
+Die Spielgrafiken und die Weltkarte gehören Coffee Stain Studios, deshalb sind sie **nicht in diesem Repo**.
 
 | Einstellung | Bedeutung |
 |---|---|
@@ -79,9 +80,9 @@ python3 icons-einlesen.py /pfad/zu/bildern
 
 Das Skript ordnet die Bilder über den Dateinamen zu. Es versteht sowohl Anzeigenamen als auch die internen Klassennamen des Spiels, etwa `Iron Plate.png`, `IconDesc_IronPlates_256.png`, `Desc_IronPlate_C.png` oder `desc-ironplate-c_64.png`. Am Ende meldet es, welche Bilder noch fehlen.
 
-### Icons und Namen aus dem eigenen Spiel
+### Icons, Namen und Karte aus dem eigenen Spiel
 
-Wer Satisfactory installiert hat, kann alle Icons und die offiziellen Namen direkt aus den Spieldateien holen. Das ist vollständiger als jede Sammlung im Netz und immer auf dem Stand der eigenen Spielversion:
+Wer Satisfactory installiert hat, kann alle Icons, die offiziellen Namen und die Weltkarte direkt aus den Spieldateien holen. Das ist vollständiger als jede Sammlung im Netz und immer auf dem Stand der eigenen Spielversion:
 
 ```bash
 werkzeuge/spiel-icons/einlesen.sh /pfad/zu/Satisfactory de
@@ -90,7 +91,8 @@ werkzeuge/spiel-icons/einlesen.sh /pfad/zu/Satisfactory de
 - Gebraucht werden nur zwei Ordner der Windows-Installation: `FactoryGame/Content/Paks` und `CommunityResources`. Ein Linux-Server liefert keine Bilder, nur leere Platzhalter.
 - Das Skript liest die Liste aller Gegenstände und Gebäude aus `CommunityResources/Docs`. Dann holt es mit [CUE4Parse](https://github.com/FabianFG/CUE4Parse) die passenden Texturen aus den Paks, als PNG mit 128 px.
 - Gebaut und ausgeführt wird im offiziellen .NET-SDK-Container, also braucht es nur Docker. Beim ersten Lauf lädt CUE4Parse die Oodle-Bibliothek zum Entpacken nach.
-- Icons und Namen landen in `cache/`. Sie gehen dort den automatisch geladenen vor. Die offiziellen Namen ersetzen auch die aus dem Wiki.
+- Die Weltkarte (8192 × 8192 px) zerlegt das Skript in eine Übersicht und 16 Kacheln, zusammen etwa 7 MB. Die Seite lädt eine Kachel erst, wenn man in ihren Bereich hineinzoomt.
+- Icons, Namen und Karte landen in `cache/`. Sie gehen dort den automatisch geladenen vor. Die offiziellen Namen ersetzen auch die aus dem Wiki.
 - Die Sprache ist das Kürzel einer Datei in `CommunityResources/Docs`, etwa `de`, `fr` oder `es` (für `es-ES`).
 - Stimmt nach einem großen Spiel-Update die Engine-Version nicht mehr, hilft `UE_VERSION=GAME_UE5_7` vor dem Aufruf.
 
@@ -98,7 +100,7 @@ werkzeuge/spiel-icons/einlesen.sh /pfad/zu/Satisfactory de
 
 FRM liefert alle Namen auf Englisch. Der Sammler übersetzt sie einmal über das [Satisfactory-Wiki](https://satisfactory.fandom.com) und speichert sie in `cache/`. Er nimmt dafür den Sprachverweis der englischen Wiki-Seite. Fehlt der, sucht er die Seite im Wiki der Zielsprache, die zur englischen Seite gehört. Wo das Wiki keinen Namen kennt, bleibt der englische Spielname stehen.
 
-Genauer sind die offiziellen Namen aus dem Spiel selbst, siehe [Icons und Namen aus dem eigenen Spiel](#icons-und-namen-aus-dem-eigenen-spiel).
+Genauer sind die offiziellen Namen aus dem Spiel selbst, siehe [Icons, Namen und Karte aus dem eigenen Spiel](#icons-namen-und-karte-aus-dem-eigenen-spiel).
 
 | Einstellung | Bedeutung |
 |---|---|
@@ -125,7 +127,7 @@ Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten
   - `app.js`: Lageplan als SVG, Tafel, Lager, Züge und Spieler.
   - `fluss.js`: Sankey-Layout.
 - Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
-- `werkzeuge/spiel-icons/`: Holt Icons und Namen aus einer Spielinstallation (C# mit CUE4Parse, läuft im Docker-Container).
+- `werkzeuge/spiel-icons/`: Holt Icons, Namen und die Weltkarte aus einer Spielinstallation (C# mit CUE4Parse, läuft im Docker-Container).
 - `cache/`: Automatisch geladene Icons und übersetzte Namen. Der Ordner ist nicht im Repo.
 
 ## Andere Projekte

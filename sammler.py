@@ -509,6 +509,8 @@ class Handler(SimpleHTTPRequestHandler):
         p = urllib.parse.urlparse(path).path
         if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json"):
             return f"{DATA}{p}"
+        if p.startswith("/karte/"):  # Spielkarte aus der eigenen Installation (werkzeuge/spiel-icons), nur im Cache
+            return os.path.join(CACHE, "karte", os.path.basename(p))
         if p.startswith("/icons/") and p != "/icons/index.json":
             eigen = super().translate_path(path)  # eigene Bilder in site/icons haben Vorrang
             if os.path.exists(eigen):
