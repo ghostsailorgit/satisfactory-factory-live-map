@@ -33,6 +33,7 @@ var index = new Dictionary<string, string>();
 foreach (var (klasse, e) in liste)
 {
     var pfad = e["textur"];
+    if (string.IsNullOrEmpty(pfad)) continue; // nur ein Name (Meilenstein), kein Bild
     try
     {
         var tex = provider.LoadPackageObject<UTexture2D>(pfad + "." + pfad[(pfad.LastIndexOf('/') + 1)..]);

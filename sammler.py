@@ -11,9 +11,10 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
     SatisfactoryTools (ICON_SOURCE) in ICON_DIR und liefert sie selbst aus. Der Browser lädt nichts von außen.
     Eigene Bilder in site/icons/ (icons-einlesen.py) haben Vorrang. ICON_SOURCE=off schaltet das ab.
   - Lager: alle LAGER_INTERVAL Sekunden getStorageInv (Inhalt, Ort und Belegung jeder Kiste).
+  - Ziele: alle ZIELE_INTERVAL Sekunden getSpaceElevator und getSchematics (groß, ändert sich selten).
   - Namen in SPRACHE (Standard de): einmalig über die Sprachverweise des Satisfactory-Wikis, danach aus dem Cache.
     SPRACHE=en lässt die Namen wie im Spiel.
-Ausgabe: geo.json, live.json, zuege.json, lager.json – kompakt (Meter statt Zentimeter, gerundet).
+Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
 import json, os, re, threading, time, urllib.parse, urllib.request
@@ -28,6 +29,7 @@ CACHE = os.environ.get("CACHE_DIR", "/cache")  # bleibt über Neustarts erhalten
 ICON_DIR = f"{CACHE}/icons"
 SPRACHE = os.environ.get("SPRACHE", "de").strip().lower()
 LAGER_INTERVAL = int(os.environ.get("LAGER_INTERVAL", "60"))
+ZIELE_INTERVAL = int(os.environ.get("ZIELE_INTERVAL", "600"))  # getSchematics ist rund 1 MB groß
 ICON_SOURCE = os.environ.get("ICON_SOURCE", "greeny/SatisfactoryTools@master:www/assets/images/items")
 GEO_INTERVAL = int(os.environ.get("GEO_INTERVAL", "1800"))
 LIVE_INTERVAL = int(os.environ.get("LIVE_INTERVAL", "30"))
@@ -444,6 +446,37 @@ def build_lager():
     uebersetze(set(summe) | {k["n"] for k in kisten})
 
 
+def build_ziele():
+    """Was als Nächstes ansteht: die laufende Phase des Weltraumaufzugs und die kaufbaren Meilensteine.
+    Für Teile, deren Rezept noch gesperrt ist, steht dabei, welcher Meilenstein es freischaltet."""
+    plaene = frm("getSchematics")
+    freischalter = {}  # Gegenstand → Meilenstein, der sein Standardrezept bringt
+    for sch in plaene:
+        if sch.get("Type") != "Milestone":
+            continue
+        for rez in sch.get("Recipes", []):
+            for p in rez.get("Products", []):
+                freischalter.setdefault(p.get("Name"), sch)
+    kosten = lambda liste: [[c["Name"], c.get("TotalCost", c.get("Amount", 0)), c.get("RemainingCost", c.get("Amount", 0))]
+                            for c in liste]
+    aufzug = None
+    for a in frm("getSpaceElevator")[:1]:
+        if a.get("FullyUpgraded"):
+            aufzug = {"fertig": True}
+            continue
+        aufzug = {"name": a.get("Name", "Space Elevator"), "teile": kosten(a.get("CurrentPhase", [])), "bereit": bool(a.get("UpgradeReady"))}
+    offen = [sch for sch in plaene if sch.get("Type") == "Milestone" and not sch.get("Purchased") and not sch.get("Locked")]
+    meilensteine = [{"n": sch["Name"], "stufe": sch.get("TechTier"), "kosten": kosten(sch.get("Cost", [])),
+                     "bringt": [r["Name"] for r in sch.get("Recipes", [])]} for sch in offen]
+    meilensteine.sort(key=lambda x: (x["stufe"], x["n"]))
+    gebraucht = {c[0] for m in meilensteine for c in m["kosten"]} | {t[0] for t in (aufzug or {}).get("teile", [])}
+    gesperrt = {n: freischalter[n]["Name"] for n in gebraucht if n in freischalter and not freischalter[n].get("Purchased")}
+    phase = sorted({sch.get("TechTier") for sch in plaene if sch.get("Type") == "Milestone" and sch.get("LockedPhase")})
+    write("ziele.json", {"stand": int(time.time()), "aufzug": aufzug, "meilensteine": meilensteine, "gesperrt": gesperrt,
+                         "nach_aufzug": {"stufen": phase, "anzahl": sum(1 for sch in plaene if sch.get("Type") == "Milestone" and sch.get("LockedPhase"))}})
+    uebersetze({m["n"] for m in meilensteine} | gebraucht | set(gesperrt.values()) | ({aufzug["name"]} if aufzug and aufzug.get("name") else set()))
+
+
 def loop(fn, interval, name):
     while True:
         try:
@@ -461,7 +494,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         p = urllib.parse.urlparse(path).path
-        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json"):
+        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json"):
             return f"{DATA}{p}"
         if p.startswith("/icons/") and p != "/icons/index.json":
             eigen = super().translate_path(path)  # eigene Bilder in site/icons haben Vorrang
@@ -506,4 +539,5 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(build_live, LIVE_INTERVAL, "live"), daemon=True).start()
     threading.Thread(target=loop, args=(build_trains, TRAIN_INTERVAL, "zuege"), daemon=True).start()
     threading.Thread(target=loop, args=(build_lager, LAGER_INTERVAL, "lager"), daemon=True).start()
+    threading.Thread(target=loop, args=(build_ziele, ZIELE_INTERVAL, "ziele"), daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

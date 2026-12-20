@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Übernimmt exportierte Spiel-Icons und offizielle Namen in den Cache des Werkplans.
 - cache/icons/index.json: englischer Anzeigename (so liefert ihn FRM) und Klassenname → Spiel-Icon
-- cache/namen-<sprache>.json: offizielle Namen aus den Docs des Spiels (gehen vor die Wiki-Namen)"""
+- cache/namen-<sprache>.json: offizielle Namen aus den Docs des Spiels, auch Meilensteine (gehen vor die Wiki-Namen)"""
 import json, os, sys
 klassen = json.load(open(sys.argv[1]))          # docs-liste.py
 icons = json.load(open(sys.argv[2]))            # spiel-klassen.json vom Export

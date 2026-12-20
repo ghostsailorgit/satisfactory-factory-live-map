@@ -243,6 +243,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 .engpass button { padding-bottom: 2px; }
 .engpass small { color: var(--warn); }
 .engpass-detail { margin: 0 2px 9px; font-size: 13px; line-height: 1.4; color: var(--leise); }
+.ziel small { color: var(--leise); }
+.ziel button.erledigt small { color: var(--gut); }
+.meilensteine li { padding: 9px 2px 0; }
+.ziel-kopf { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-weight: 500; }
+.ziel-kopf small { color: var(--leise); white-space: nowrap; font-weight: 400; }
+.ziel-kopf small.gut { color: var(--gut); }
+.meilensteine .engpass-detail { margin-top: 3px; }
+.unterkopf { margin: 18px 0 0; font-size: 15px; font-weight: 600; color: var(--leise); }
+.meilensteine { margin-top: 2px; }
+.meilensteine .vorrang, .meilensteine .fehlt { color: var(--text); }
+button.wort { all: unset; color: var(--text); cursor: pointer; text-decoration: underline; text-decoration-color: var(--linie); text-underline-offset: 3px; }
+button.wort:hover { color: var(--ficsit); text-decoration-color: currentColor; }
+button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2px; }
 
 .zaehler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .zaehler div { display: flex; flex-direction: column; }

@@ -326,7 +326,7 @@ function zeichneMarken(pkt = marken) {
   for (const p of pkt) el('circle', { cx: p.x, cy: p.y, class: 'marke' }, schichten.marken);
 }
 
-const offen = { steht: false, prod: false, lager: false, vorkommen: false, engpass: false };
+const offen = { steht: false, prod: false, lager: false, vorkommen: false, engpass: false, meilenstein: false };
 function kuerze(liste, knopf, wer, n, wort) {
   const alle = [...liste.children];
   alle.forEach((li, i) => { li.hidden = !offen[wer] && i >= n; });
@@ -602,6 +602,100 @@ function engpaesse() {
   kuerze(liste, $('#engpass-mehr'), 'engpass', 4, ['weiterer Engpass', 'weitere Engpässe']);
 }
 
+/* ---------------------------------------------------------------- Nächste Ziele: Weltraumlift und Meilensteine */
+let ziele = null;
+const imLager = (name) => lager?.summe.find(([n]) => n === name)?.[1] || 0;
+const zeigeImPlan = (name) => { $('#suche').value = dtm(name); suche(true); };
+function knopfFuer(name, text) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'wort'; b.textContent = text;
+  b.title = `${dtm(name)} im Plan zeigen`;
+  b.addEventListener('click', () => zeigeImPlan(name));
+  return b;
+}
+// Woher der Rest kommt: Herstellung (mit Zeit bei voller Leistung), gesperrtes Rezept oder gar nicht
+function herkunft(name, rest) {
+  const p = live?.products?.[name], cap = p?.cap || 0, jetzt = p?.prod || 0;
+  if (cap > 0) {
+    const min = rest / cap;
+    const zeit = min < 90 ? `${fmt(Math.max(1, Math.round(min)))} Minuten` : `${fmt(min / 60, min < 600 ? 1 : 0)} Stunden`;
+    return `Die Fabrik schafft bis ${fmt(cap, 1)} / min${!live.paused && jetzt > 0 ? `, gerade ${fmt(jetzt, 1)}` : ''}. Bei voller Leistung fehlt der Rest in ${zeit}.`;
+  }
+  const sperre = ziele.gesperrt?.[name];
+  if (sperre) return `Das Rezept kommt erst mit dem Meilenstein „${dt(sperre)}“.`;
+  return 'Wird in der Fabrik noch nicht hergestellt.';
+}
+function zeichneZiele() {
+  if (!ziele || !geo) return;
+  const a = ziele.aufzug, block = $('#ziele');
+  block.hidden = !a && !ziele.meilensteine.length;
+  $('#h-meilensteine').hidden = !ziele.meilensteine.length;
+  const kopf = $('#aufzug-kopf'), liste = $('#aufzug-liste');
+  liste.replaceChildren();
+  const ab = ziele.nach_aufzug?.stufen?.[0];
+  if (!a) kopf.textContent = '';
+  else if (a.fertig) kopf.textContent = `${dt('Space Elevator')}: alle Phasen abgeschlossen.`;
+  else {
+    kopf.textContent = a.bereit ? `${dt(a.name)}: alles abgegeben, die nächste Phase kann starten.`
+      : `${dt(a.name)}: ${ab ? `Ab Stufe ${ab} geht es erst weiter, wenn diese Teile abgegeben sind.` : 'Diese Teile braucht die nächste Phase.'}`;
+    for (const [name, gesamt, rest] of a.teile) {
+      const li = document.createElement('li'), b = document.createElement('button'), lagernd = imLager(name);
+      b.type = 'button'; b.innerHTML = '<span></span><small></small>';
+      b.firstChild.textContent = dtm(name);
+      const ico = iconImg(name);
+      if (ico) b.firstChild.prepend(ico);
+      b.lastChild.textContent = `${fmt(gesamt - rest)} von ${fmt(gesamt)}`;
+      b.classList.toggle('erledigt', rest === 0 || lagernd >= rest);
+      b.title = `${dtm(name)} im Plan zeigen`;
+      b.addEventListener('click', () => zeigeImPlan(name));
+      const p = document.createElement('p');
+      p.className = 'engpass-detail';
+      p.textContent = rest === 0 ? 'Vollständig abgegeben.'
+        : lagernd >= rest ? `Liegt komplett im Lager (${fmt(lagernd)}), es muss nur noch abgegeben werden.`
+        : `${lagernd ? `${fmt(lagernd)} im Lager, es fehlen ${fmt(rest - lagernd)}.` : `Keine im Lager.`} ${herkunft(name, rest - lagernd)}`;
+      li.append(b, p); liste.appendChild(li);
+    }
+  }
+
+  // Meilensteine: zuerst der, der gesperrte Rezepte für den Aufzug bringt, dann was sofort geht, dann nach Fehlmenge
+  const fuerAufzug = new Set(a?.teile?.map(([n]) => ziele.gesperrt?.[n]).filter(Boolean));
+  const zeilen = ziele.meilensteine.map((m) => {
+    const fehlt = m.kosten.map(([n, , rest]) => [n, rest - Math.min(rest, imLager(n))]).filter(([, f]) => f > 0);
+    return { ...m, fehlt, aufzug: fuerAufzug.has(m.n) };
+  }).sort((x, y) => (y.aufzug - x.aufzug) || (x.fehlt.length - y.fehlt.length) || x.n.localeCompare(y.n));
+  const ml = $('#meilenstein-liste'), imPlan = new Set(alleNamen());
+  ml.replaceChildren();
+  for (const m of zeilen) {
+    const li = document.createElement('li'), k = document.createElement('div');
+    k.className = 'ziel-kopf'; k.innerHTML = '<span></span><small></small>';
+    k.firstChild.textContent = dt(m.n);
+    k.lastChild.textContent = m.fehlt.length ? `Stufe ${m.stufe}` : `Stufe ${m.stufe}, kaufbar`;
+    k.lastChild.classList.toggle('gut', !m.fehlt.length);
+    const p = document.createElement('p');
+    p.className = 'engpass-detail';
+    if (m.aufzug) p.append(Object.assign(document.createElement('span'), { className: 'vorrang', textContent: `Bringt die gesperrten Rezepte für den ${dt(a.name)}. ` }));
+    if (!m.fehlt.length) p.append('Alles Nötige liegt im Lager. ');
+    else {
+      p.append('Fehlt: ');
+      m.fehlt.forEach(([n, f], i) => {
+        if (i) p.append(i === m.fehlt.length - 1 ? ' und ' : ', ');
+        p.append(imPlan.has(n) ? knopfFuer(n, stueckzahl(f, n)) : Object.assign(document.createElement('span'), { className: 'fehlt', textContent: stueckzahl(f, n) })); // nur klickbar, wenn es im Plan vorkommt
+        const sperre = ziele.gesperrt?.[n];
+        if (sperre && sperre !== m.n) p.append(` (erst mit „${dt(sperre)}“)`);
+        else if (!(live?.products?.[n]?.cap > 0)) p.append(' (nicht hergestellt)');
+      });
+      p.append('. ');
+    }
+    const zeigen = m.bringt.length > 5 ? 4 : m.bringt.length, bringt = m.bringt.slice(0, zeigen).map(dt);
+    if (bringt.length) p.append(`Schaltet frei: ${zeigen < m.bringt.length ? `${bringt.join(', ')} und ${m.bringt.length - zeigen} weitere` : bringt.length > 1 ? `${bringt.slice(0, -1).join(', ')} und ${bringt.at(-1)}` : bringt[0]}.`);
+    li.append(k, p); ml.appendChild(li);
+  }
+  kuerze(ml, $('#meilenstein-mehr'), 'meilenstein', 3, ['weiterer Meilenstein', 'weitere Meilensteine']);
+}
+async function ladeZiele() {
+  try { ziele = await lade('ziele.json'); zeichneZiele(); } catch { /* Datei kommt nach dem ersten Abruf */ }
+}
+
 /* ---------------------------------------------------------------- Freie Vorkommen */
 function vorkommenTafel() {
   const frei = {};
@@ -666,7 +760,7 @@ function zeichneLager() {
 }
 const markiereKisten = (idx) => markiereAlles({ kisten: idx });
 async function ladeLager() {
-  try { lager = await lade('lager.json'); zeichneLager(); fuelleVorschlaege(); } catch { /* nächster Versuch in einer Minute */ }
+  try { lager = await lade('lager.json'); zeichneLager(); zeichneZiele(); fuelleVorschlaege(); } catch { /* nächster Versuch in einer Minute */ }
 }
 
 async function ladeZuege() {
@@ -683,6 +777,7 @@ async function aktualisiere(mitKarte) {
     }
     live = await lade('live.json');
     tafel();
+    zeichneZiele();
     if (ansicht === 'fluss') fluss();
   } catch (e) {
     $('#zustand').textContent = `Daten gerade nicht erreichbar (${e.message}).`;
@@ -693,9 +788,11 @@ try { icons = await lade('icons/index.json'); } catch { icons = {}; }
 try { namen = await lade('namen.json'); } catch { namen = {}; }
 await aktualisiere(true);
 await ladeLager();
+await ladeZiele();
 leseAdresse();
 adresseBereit = true;
 setInterval(ladeLager, 60_000);
+setInterval(ladeZiele, 300_000);
 setInterval(() => aktualisiere(false), 30_000);
 ladeZuege();
 setInterval(ladeZuege, 10_000);

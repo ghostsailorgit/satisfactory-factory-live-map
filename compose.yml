@@ -17,6 +17,7 @@ services:
       LIVE_INTERVAL: ${LIVE_INTERVAL:-30}
       TRAIN_INTERVAL: ${TRAIN_INTERVAL:-10}
       LAGER_INTERVAL: ${LAGER_INTERVAL:-60}
+      ZIELE_INTERVAL: ${ZIELE_INTERVAL:-600}
       ICON_SOURCE: ${ICON_SOURCE:-greeny/SatisfactoryTools@master:www/assets/images/items}
       SPRACHE: ${SPRACHE:-de}
     volumes:

@@ -32,6 +32,7 @@ export function mehrzahl(name) {
   if (neu == null && GLEICH.some((e) => klein.endsWith(e))) neu = letztes;
   if (neu == null) return name; // Stoff ohne Mehrzahl oder unbekannt: unverändert
   // Adjektive davor in die Mehrzahl ohne Artikel: „Modularer“ → „Modulare“, „Verstärktes“ → „Verstärkte“
-  const davor = woerter.slice(0, -1).map((w) => (/^[A-ZÄÖÜ][a-zäöüß]+(er|es)$/.test(w) ? w.slice(0, -1) : w));
+  // auch klein geschriebene: „Schwerer modularer Rahmen“ → „Schwere modulare Rahmen“
+  const davor = woerter.slice(0, -1).map((w) => (/^[A-ZÄÖÜa-zäöü][a-zäöüß]+(er|es)$/.test(w) ? w.slice(0, -1) : w));
   return [...davor, neu].join(' ');
 }
