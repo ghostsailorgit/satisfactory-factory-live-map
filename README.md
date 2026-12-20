@@ -1,8 +1,8 @@
 # Werkplan – Satisfactory Factory Live Map
 
-Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, live vom Dedicated Server.
+Ein Lageplan und die Produktionsketten deiner Satisfactory-Fabrik im Browser, live vom Dedicated Server oder aus dem laufenden Einzelspieler-Spiel.
 
-*A live site plan and production-chain view for a Satisfactory dedicated server, drawn from the factory's own belts, cables and machines. German UI.*
+*A live site plan and production-chain view for Satisfactory (dedicated server or single player), drawn from the factory's own belts, cables and machines. German UI.*
 
 ![Lageplan](docs/lageplan.png)
 
@@ -50,7 +50,7 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
 
 ## Voraussetzungen
 
-- Ein Satisfactory-Dedicated-Server mit der Mod [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (FRM). Deren Web-Server muss laufen, Standard-Port 8080.
+- Satisfactory mit der Mod [Ficsit Remote Monitoring](https://ficsit.app/mod/FicsitRemoteMonitoring) (FRM), auf einem Dedicated Server oder im Einzelspieler (siehe unten). Der Web-Server der Mod muss laufen, Standard-Port 8080.
 - Docker mit Compose.
 - Optional: Prometheus mit [ficsit-remote-monitoring-companion](https://github.com/featheredtoast/satisfactory-monitoring). Dann kommen die laufenden Werte von dort, und der Spielserver wird seltener abgefragt.
 
@@ -62,6 +62,18 @@ docker compose up -d
 ```
 
 Danach ist die Seite unter `http://<host>:8095` erreichbar.
+
+### Einzelspieler
+
+FRM läuft auch im Einzelspieler-Spiel. Dann ist der Spiel-PC der Server:
+
+- Die Mod mit dem [Satisfactory Mod Manager](https://smm.ficsit.app/) installieren und in ihren Einstellungen den Web-Server einschalten.
+- In der `.env` `FRM_URL=http://<IP des Spiel-PCs>:8080` eintragen. Die Firewall des PCs muss den Port für den Rechner mit dem Werkplan freigeben.
+- Neue Zahlen gibt es nur, solange das Spiel läuft. Ist es aus, zeigt die Seite den letzten Stand.
+
+Getestet ist der Werkplan bisher nur mit einem Dedicated Server. Rückmeldungen aus dem Einzelspieler sind willkommen.
+
+### Prometheus
 
 Hängt Prometheus in einem anderen Compose-Netz, kopierst du `compose.override.example.yml` nach `compose.override.yml`, passt den Netznamen an und setzt `PROM_URL=http://prometheus:9090`.
 
@@ -138,6 +150,10 @@ Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten
 - Die Schrift ist [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, siehe `site/fonts/OFL.txt`). Sie liegt selbst gehostet im Repo, der Browser lädt nichts von außen nach.
 - `werkzeuge/spiel-icons/`: Holt Icons, Namen und die Weltkarte aus einer Spielinstallation (C# mit CUE4Parse, läuft im Docker-Container).
 - `cache/`: Automatisch geladene Icons und übersetzte Namen. Der Ordner ist nicht im Repo.
+
+## Wie es weitergeht
+
+Vorschläge für die nächsten Releases stehen im [Fahrplan](FAHRPLAN.md).
 
 ## Andere Projekte
 
