@@ -482,3 +482,6 @@ body.plan-offen { overflow: hidden; }
 .wasser-balken #wasser-grenze { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); }
 #r-wasser[hidden] { display: none; }
 .hinweis.warn { color: var(--warn); }
+
+.mehr:disabled { color: var(--leise); cursor: not-allowed; opacity: .6; }
+.mehr:disabled:hover { text-decoration: none; }

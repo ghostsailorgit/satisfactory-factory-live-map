@@ -228,7 +228,7 @@ function merkeAdresse() {
     if (ansicht === 'fluss' && gewaehlteKette) p.set('kette', gewaehlteKette);
     if (reiter !== 'lage') p.set('tafel', reiter);
     if (mitKarte) p.set('karte', 'spiel');
-    if (plan.meilenstein) { p.set('planms', plan.meilenstein.n); p.set('planmin', plan.minuten); }
+    if (plan.meilensteine.length) { p.set('planms', plan.meilensteine.map((m) => m.n).join('|')); p.set('planmin', plan.minuten); }
     else if (plan.einzel) p.set('plan', `${plan.einzel.item}:${plan.einzel.menge}`);
     history.replaceState(null, '', `#${p.toString()}`);
   }, 300);
@@ -244,7 +244,7 @@ function leseAdresse() {
   if (p.get('kette')) gewaehlteKette = p.get('kette');
   if (p.get('ansicht') === 'fluss') $('[data-ansicht=fluss]').click();
   if (p.get('karte') === 'spiel') schaltKarte(true);
-  if (p.get('planms')) planAdresse = { ms: p.get('planms'), minuten: parseInt(p.get('planmin'), 10) > 0 ? parseInt(p.get('planmin'), 10) : 60 };
+  if (p.get('planms')) planAdresse = { ms: p.get('planms').split('|').slice(0, MAX_MS), minuten: parseInt(p.get('planmin'), 10) > 0 ? parseInt(p.get('planmin'), 10) : 60 };
   else if (p.get('plan')) {
     const i = p.get('plan').lastIndexOf(':'), menge = parseFloat(p.get('plan').slice(i + 1));
     if (i > 0 && menge > 0) planAdresse = { einzel: { item: p.get('plan').slice(0, i), menge } };
@@ -1217,8 +1217,12 @@ function zeichneZiele() {
     if (bringt.length) p.append(tr('Schaltet frei: {0}.', zeigen < m.bringt.length ? tr('{0} und {1} weitere', bringt.join(', '), m.bringt.length - zeigen) : aufzaehlung(bringt)));
     li.append(k, p);
     if (m.fehlt.length && rezepte) { // Ketten für alles, was noch fehlt, im Planer zeigen
-      const plankn = Object.assign(document.createElement('button'), { type: 'button', className: 'mehr', textContent: tr('Ketten dafür planen') });
-      plankn.addEventListener('click', () => planeMeilenstein(m));
+      const drin = plan.meilensteine.some((x) => x.n === m.n), voll = !drin && plan.meilensteine.length >= MAX_MS;
+      const plankn = Object.assign(document.createElement('button'), { type: 'button', className: 'mehr plankn', textContent: drin ? tr('Im Plan (entfernen)') : tr('Zum Plan hinzufügen') });
+      plankn.setAttribute('aria-pressed', String(drin));
+      plankn.disabled = voll;
+      if (voll) plankn.title = tr('Höchstens drei Meilensteine gleichzeitig');
+      plankn.addEventListener('click', () => schalteMeilenstein(m));
       li.append(plankn);
     }
     ml.appendChild(li);
@@ -1232,10 +1236,17 @@ async function ladeZiele() {
 
 /* ---------------------------------------------------------------- Planer: Was brauche ich für …? */
 let rezepte = null, planNamen = [];
-const plan = { einzel: null, meilenstein: null, minuten: 60 }; // einzel: { item, menge }; meilenstein: { n, teile: [[item, fehlt]] }
+const MAX_MS = 3;
+const plan = { einzel: null, meilensteine: [], minuten: 60 }; // einzel: { item, menge }; meilensteine: bis zu drei { n, teile: [[item, fehlt]] }
 let planAdresse = null; // aus dem Link gelesen, wartet auf Rezepte und Meilensteine
 const PLAN_ART = { Milestone: 'Meilenstein', 'M.A.M.': 'M.A.M.-Forschung', Alternate: 'Festplatten-Fund', 'Hard Drive': 'Festplatten-Fund' }; // Anzeige über tr()
-const planZiele = () => (plan.meilenstein ? plan.meilenstein.teile.map(([item, f]) => ({ item, menge: f / plan.minuten })) : plan.einzel ? [plan.einzel] : []);
+function planZiele() {
+  if (!plan.meilensteine.length) return plan.einzel ? [plan.einzel] : [];
+  const summe = new Map(); // gleiche Gegenstände aus mehreren Meilensteinen zusammenzählen
+  for (const m of plan.meilensteine) for (const [item, f] of m.teile) summe.set(item, (summe.get(item) || 0) + f);
+  return [...summe].map(([item, f]) => ({ item, menge: f / plan.minuten }));
+}
+const planMsNamen = () => aufzaehlung(plan.meilensteine.map((m) => `„${dt(m.n)}“`));
 // Eingetippt wird deutsch (Einzahl oder Mehrzahl) oder englisch; gerechnet wird mit dem Spielnamen
 function planName(text) {
   const k = text.trim().toLowerCase();
@@ -1255,10 +1266,10 @@ function planGrundlage() {
 const aufrunden = (n) => Math.ceil(n - 1e-6);
 const fmtP = (n) => fmt(n, Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1); // „10“ statt „10,0“, aber „2,7“ bleibt
 function zeichnePlaner() {
-  const ms = plan.meilenstein;
+  const ms = plan.meilensteine.length;
   $('#plan-meilenstein').hidden = !ms;
   $('#plan-form').hidden = !!ms;
-  if (ms) { $('#plan-ms-name').textContent = tr('Meilenstein „{0}“: was noch fehlt, abgegeben', dt(ms.n)); }
+  if (ms) $('#plan-ms-name').textContent = ms === 1 ? tr('Meilenstein „{0}“: was noch fehlt, abgegeben', dt(plan.meilensteine[0].n)) : tr('Meilensteine {0}: was noch fehlt, abgegeben', planMsNamen());
   const ziele = planZiele().filter((z) => z.menge > 0);
   $('#plan-ergebnis').hidden = !ziele.length || !rezepte || !geo;
   if ($('#plan-ergebnis').hidden) return;
@@ -1350,7 +1361,7 @@ const breit = () => matchMedia('(min-width: 900px)').matches;
 function zeichnePlanUebersicht() {
   if (!letzterPlan) return;
   const { e, ziele } = letzterPlan;
-  const wurzel = ziele.length === 1 ? ziele[0].item : (plan.meilenstein ? tr('Meilenstein „{0}“', dt(plan.meilenstein.n)) : tr('Plan'));
+  const wurzel = plan.meilensteine.length > 1 ? tr('Meilensteine: {0}', plan.meilensteine.map((m) => dt(m.n)).join(' + ')) : ziele.length === 1 ? ziele[0].item : (plan.meilensteine.length ? tr('Meilenstein „{0}“', dt(plan.meilensteine[0].n)) : tr('Plan'));
   const links = [], produkte = {}, zeile = new Map(e.zeilen.map((z) => [z.item, z]));
   for (const z of e.zeilen) {
     produkte[z.item] = { prod: z.bedarf };
@@ -1358,7 +1369,8 @@ function zeichnePlanUebersicht() {
   }
   for (const r of e.roh) produkte[r.item] = { prod: r.bedarf };
   const fehlt = new Map(e.roh.filter((r) => r.fehlt > 0.05 && !r.hand).map((r) => [r.item, r.fehlt]));
-  if (ziele.length > 1) {
+  const synth = !(ziele.length === 1 && wurzel === ziele[0].item);
+  if (synth) {
     produkte[wurzel] = { prod: ziele.reduce((a, z) => a + z.menge, 0) };
     for (const z of ziele) links.push([z.item, wurzel, z.menge]);
   }
@@ -1366,7 +1378,7 @@ function zeichnePlanUebersicht() {
   kopf.replaceChildren(...[...$('#plan-summe').childNodes].map((n) => n.cloneNode(true)));
   const h = {
     dt, fmt, iconUrl,
-    dtm: (n) => (n === wurzel && ziele.length > 1 ? n : dtm(n)),
+    dtm: (n) => (synth && n === wurzel ? n : dtm(n)),
     maschinenText: (n) => {
       const z = zeile.get(n);
       if (!z) return e.roh.find((r) => r.item === n)?.hand ? tr('von Hand oder aus dem Lager') : '';
@@ -1404,18 +1416,22 @@ function planAusFormular() {
   const item = planName(text), fehler = $('#plan-fehler');
   fehler.hidden = !text.trim() || !!item || !rezepte;
   if (!fehler.hidden) fehler.textContent = tr('Diesen Gegenstand kenne ich nicht. Die Vorschläge im Feld zeigen, was sich herstellen lässt.');
-  plan.meilenstein = null;
+  plan.meilensteine = [];
   plan.einzel = item && menge > 0 ? { item, menge } : null;
   zeichnePlaner(); merkeAdresse();
 }
-function planeMeilenstein(m, springen = true) {
-  plan.meilenstein = { n: m.n, teile: m.fehlt };
+function planeMeilensteine(liste, springen = true) {
+  plan.meilensteine = liste.slice(0, MAX_MS).map((m) => ({ n: m.n, teile: m.fehlt }));
   plan.einzel = null;
   $('#plan-minuten').value = plan.minuten;
   $('#plan-fehler').hidden = true;
-  zeichnePlaner(); merkeAdresse();
-  if (springen) oeffnePlanUebersicht();
+  zeichnePlaner(); zeichneZiele(); merkeAdresse();
   if (springen) $('#plan').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function schalteMeilenstein(m) {
+  const drin = plan.meilensteine.some((x) => x.n === m.n);
+  const neu = drin ? plan.meilensteine.filter((x) => x.n !== m.n) : [...plan.meilensteine, { n: m.n, fehlt: m.fehlt }];
+  planeMeilensteine(neu.map((x) => ({ n: x.n, fehlt: x.fehlt ?? x.teile })), !drin && !plan.meilensteine.length);
 }
 $('#plan-item').addEventListener('input', planAusFormular);
 $('#plan-menge').addEventListener('input', planAusFormular);
@@ -1424,18 +1440,18 @@ $('#plan-minuten').addEventListener('input', () => {
   const v = parseInt($('#plan-minuten').value, 10);
   if (v > 0) { plan.minuten = v; zeichnePlaner(); merkeAdresse(); }
 });
-$('#plan-zurueck').addEventListener('click', () => { plan.meilenstein = null; $('#plan-item').value = ''; planAusFormular(); });
+$('#plan-zurueck').addEventListener('click', () => { plan.meilensteine = []; $('#plan-item').value = ''; planAusFormular(); zeichneZiele(); });
 // Ein Link kann Ziel oder Meilenstein vorgeben: erst anwenden, wenn Rezepte und Meilensteine geladen sind
 function uebernehmePlan() {
   if (!planAdresse || !rezepte || !geo) return;
   if (planAdresse.einzel) {
     const { item, menge } = planAdresse.einzel;
     $('#plan-item').value = dt(item); $('#plan-menge').value = String(menge);
-    plan.einzel = { item, menge }; plan.meilenstein = null; planAdresse = null; zeichnePlaner();
+    plan.einzel = { item, menge }; plan.meilensteine = []; planAdresse = null; zeichnePlaner();
   } else if (planAdresse.ms && ziele) {
-    const m = meilensteinZeilen().find((x) => x.n === planAdresse.ms);
+    const alle = meilensteinZeilen(), gefunden = planAdresse.ms.map((n) => alle.find((x) => x.n === n)).filter((m) => m?.fehlt.length);
     plan.minuten = planAdresse.minuten; planAdresse = null;
-    if (m?.fehlt.length) planeMeilenstein(m, false);
+    if (gefunden.length) planeMeilensteine(gefunden, false);
   }
 }
 async function ladeRezepte() {
