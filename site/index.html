@@ -63,6 +63,7 @@
       <button type="button" role="tab" id="r-ziele" aria-controls="p-ziele" aria-selected="false" tabindex="-1" data-reiter="ziele">Ziele</button>
       <button type="button" role="tab" id="r-produktion" aria-controls="p-produktion" aria-selected="false" tabindex="-1" data-reiter="produktion">Produktion</button>
       <button type="button" role="tab" id="r-lager" aria-controls="p-lager" aria-selected="false" tabindex="-1" data-reiter="lager">Lager</button>
+      <button type="button" role="tab" id="r-wasser" aria-controls="p-wasser" aria-selected="false" tabindex="-1" data-reiter="wasser" hidden>Wasser</button>
       <button type="button" role="tab" id="r-anlagen" aria-controls="p-anlagen" aria-selected="false" tabindex="-1" data-reiter="anlagen">Anlagen</button>
     </nav>
 
@@ -103,6 +104,7 @@
           <p id="plan-summe" class="plan-summe"></p>
           <ul id="plan-liste" class="liste engpass"></ul>
           <button type="button" class="mehr" id="plan-mehr" hidden></button>
+          <button type="button" class="mehr" id="plan-gross" hidden>Als große Übersicht öffnen</button>
           <h3 class="plan-unter">Rohstoffe</h3>
           <ul id="plan-roh" class="liste engpass"></ul>
         </div>
@@ -126,6 +128,7 @@
         <ul id="engpass-liste" class="liste engpass"></ul>
         <p id="engpass-leer" class="hinweis" hidden>Laufen alle Maschinen voll, reicht jeder Gegenstand für alle, die ihn brauchen.</p>
         <button type="button" class="mehr" id="engpass-mehr" hidden></button>
+        <button type="button" class="mehr" id="engpass-zurueck" hidden></button>
       </section>
       <section class="block" aria-labelledby="h-prod">
         <h2 id="h-prod">Produktion <small class="einheit">pro Minute</small></h2>
@@ -141,6 +144,16 @@
         <p class="spalten" aria-hidden="true"><span>Gegenstand</span><span>Stück</span><span>ISC</span></p>
         <ul id="lager-liste" class="liste lager"></ul>
         <button type="button" class="mehr" id="lager-mehr" hidden></button>
+      </section>
+    </div>
+
+    <div class="panel" id="p-wasser" role="tabpanel" aria-labelledby="r-wasser" hidden>
+      <section class="block" aria-labelledby="h-wasser">
+        <h2 id="h-wasser">Wasser <small class="einheit">für die Kraftwerke, pro Minute bei Volllast</small></h2>
+        <p class="gross"><b id="wasser-bedarf">–</b><span> von </span><b id="wasser-angebot">–</b><span> m³</span></p>
+        <div class="strom-balken wasser-balken" aria-hidden="true"><span id="wasser-ist"></span><i id="wasser-grenze"></i></div>
+        <p id="wasser-hinweis" class="hinweis"></p>
+        <div id="wasser-verteilung" class="verteilung" hidden></div>
       </section>
     </div>
 
@@ -179,5 +192,15 @@
   </aside>
 </main>
 <script type="module" src="app.js"></script>
+  <div id="plan-overlay" class="plan-overlay" role="dialog" aria-modal="true" aria-labelledby="plan-gross-titel" hidden>
+    <div class="plan-gross-box">
+      <header class="plan-gross-kopf">
+        <h2 id="plan-gross-titel">Plan im Überblick</h2>
+        <p id="plan-gross-summe" class="plan-summe"></p>
+        <button type="button" id="plan-gross-zu" class="plan-gross-zu">Schließen</button>
+      </header>
+      <div id="plan-gross-kette" class="ketten plan-gross-kette"></div>
+    </div>
+  </div>
 </body>
 </html>

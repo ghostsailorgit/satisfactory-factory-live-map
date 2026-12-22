@@ -155,7 +155,15 @@ function zeichne() {
   }
   // Icons über allem: Maschinen zeigen ihr Produkt, Kraftwerke sich selbst, Förderer ihren Rohstoff
   schichten.icons = el('g', { class: 'karte-icons' }, schichten.maschinen);
-  const icon = (name, x, y, g = 6) => { const u = iconUrl(name); if (u) el('image', { href: u, x: x - g / 2, y: y - g / 2, width: g, height: g }, schichten.icons); };
+  const icon = (name, x, y, g = 6) => { const u = iconUrl(name); if (!u) return;
+    const bild = el('image', { href: u, x: x - g / 2, y: y - g / 2, width: g, height: g }, schichten.icons);
+    // Schlägt das Laden fehl (z. B. Proxy-Hänger), einmal neu versuchen, sonst lieber nichts als ein Fehlersymbol
+    bild.addEventListener('error', () => {
+      if (bild.dataset.neu) return bild.remove();
+      bild.dataset.neu = '1';
+      setTimeout(() => bild.setAttribute('href', `${u}?neu=${Date.now()}`), 1500);
+    });
+  };
   for (const m of geo.machines) icon(m.out[0] || m.n, m.x, m.y);
   for (const g of geo.generators) icon(g.n, g.x, g.y, g.n.includes('Biomass') ? 5 : 8);
   for (const e of geo.extractors) icon(e.r, e.x, e.y + 1, 5);
@@ -402,7 +410,7 @@ function fluss() {
     satz.append(tr('Für Strom gehen außerdem {0} pro Minute in die Kraftwerke. ', aufzaehlung(teile)));
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'wort'; b.textContent = tr('Kraftwerke ansehen');
-    b.addEventListener('click', () => zeigeReiter('anlagen', true));
+    b.addEventListener('click', () => { $('[data-ansicht=karte]').click(); zeigeReiter('anlagen', true); $('.reiter').scrollIntoView({ block: 'start' }); });
     satz.appendChild(b);
   }
 }
@@ -740,6 +748,9 @@ function alternative(item, fehlt, vorbild, freiK) {
   const braucht = aufzaehlung(r.in.map(([i, v]) => `${fmtP(v * n)} ${dtm(i)}`));
   return tr('Alternative: Das freigeschaltete Rezept „{0}“ schließt die Lücke mit {1}. Es braucht {2} pro Minute, das ist frei.', name, stueckzahl(Math.ceil(n - 1e-6), r.m), braucht);
 }
+function verworfene() { try { return JSON.parse(localStorage.getItem('werkplan-verworfen') || '{}'); } catch { return {}; } }
+function speichereVerworfene(w) { try { localStorage.setItem('werkplan-verworfen', JSON.stringify(w)); } catch { /* privat surfen */ } }
+
 function engpaesse() {
   const { angebot, bedarf, hersteller, quellen: foerderer, fuerStrom } = bilanz(geo.machines, geo.extractors, kraftwerksGruppen());
   const frei = {};
@@ -770,6 +781,13 @@ function engpaesse() {
   // Herstellbares zuerst, nach Anteil, der fehlt; was nur von Hand kommt, ans Ende
   zeilen.sort((x, y) => (!!x.vonHand - !!y.vonHand) || (y.anteil - x.anteil));
 
+  // Verworfene Engpässe bleiben weg, solange sich Bedarf und Kapazität kaum ändern
+  const weg = verworfene();
+  const gleich = (z) => { const v = weg[z.item]; return v && Math.abs(v.b - z.b) < 1 && Math.abs(v.a - z.a) < 1; };
+  const nichtMehr = zeilen.filter(gleich);
+  for (const k of Object.keys(weg)) if (!zeilen.some((z) => z.item === k)) delete weg[k]; // Engpass behoben: Merker löschen
+  speichereVerworfene(weg);
+  zeilen.splice(0, zeilen.length, ...zeilen.filter((z) => !gleich(z)));
   const liste = $('#engpass-liste');
   liste.replaceChildren();
   for (const z of zeilen) {
@@ -790,15 +808,24 @@ function engpaesse() {
     if (z.vonHand) text += ` ${tr('Kommt von Hand oder aus dem Lager.')}`;
     p.textContent = text;
     li.append(b, p);
+    const v = document.createElement('button');
+    v.type = 'button'; v.className = 'verwerfen'; v.textContent = tr('Verwerfen');
+    v.title = tr('Ausblenden, bis sich Bedarf oder Kapazität ändern');
+    v.addEventListener('click', () => { const w = verworfene(); w[z.item] = { b: z.b, a: z.a }; speichereVerworfene(w); engpaesse(); });
     if (z.alt) {
       const h = document.createElement('p');
       h.className = 'engpass-detail engpass-alt';
       h.textContent = z.alt;
       li.append(h);
     }
+    li.append(v);
     liste.appendChild(li);
   }
-  $('#engpass-leer').hidden = zeilen.length > 0;
+  $('#engpass-leer').hidden = zeilen.length > 0 || nichtMehr.length > 0;
+  const zurueck = $('#engpass-zurueck');
+  zurueck.hidden = !nichtMehr.length;
+  zurueck.textContent = nichtMehr.length === 1 ? tr('1 verworfenen Engpass wieder zeigen') : tr('{0} verworfene Engpässe wieder zeigen', nichtMehr.length);
+  zurueck.onclick = () => { speichereVerworfene({}); engpaesse(); };
   letzteEngpaesse = zeilen;
   kuerze(liste, $('#engpass-mehr'), 'engpass', 4, ['weiterer Engpass', 'weitere Engpässe']);
 }
@@ -823,8 +850,7 @@ function verteilung(name) {
   return { quellen: q, nutzer: v, angebot: summe(q), bedarf: summe(v) };
 }
 const menge = (v) => fmt(v, v < 10 && v % 1 ? 1 : 0);
-function zeigeVerteilung(name) {
-  const box = $('#verteilung');
+function zeigeVerteilung(name, box = $('#verteilung')) {
   const v = name && geo ? verteilung(name) : null;
   box.hidden = !v || (!v.quellen.length && !v.nutzer.length);
   if (box.hidden) return;
@@ -868,9 +894,10 @@ function zeigeVerteilung(name) {
 
 /* ---------------------------------------------------------------- Reiter der Tafel */
 let reiter = 'lage';
-const REITER = ['lage', 'ziele', 'produktion', 'lager', 'anlagen'];
+const REITER = ['lage', 'ziele', 'produktion', 'lager', 'wasser', 'anlagen'];
+const sichtbareReiter = () => REITER.filter((r) => !$(`#r-${r}`).hidden);
 function zeigeReiter(name, fokus = false) {
-  if (!REITER.includes(name)) return;
+  if (!REITER.includes(name) || $(`#r-${name}`).hidden) return;
   reiter = name;
   if (name === 'lage') requestAnimationFrame(zeichneVerlaeufe); // im versteckten Reiter hatte das Diagramm keine Breite
   document.querySelectorAll('[data-reiter]').forEach((b) => {
@@ -886,11 +913,35 @@ document.querySelectorAll('[data-reiter]').forEach((b) => b.addEventListener('cl
   if (matchMedia('(max-width: 860px)').matches) $('.reiter').scrollIntoView({ block: 'start', behavior: 'smooth' }); // am Handy: Tafel oben zeigen
 }));
 $('.reiter').addEventListener('keydown', (e) => { // Pfeiltasten wie bei Reitern üblich
-  const i = REITER.indexOf(reiter), weiter = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (weiter) { e.preventDefault(); zeigeReiter(REITER[(i + weiter + REITER.length) % REITER.length], true); }
-  if (e.key === 'Home') { e.preventDefault(); zeigeReiter(REITER[0], true); }
-  if (e.key === 'End') { e.preventDefault(); zeigeReiter(REITER.at(-1), true); }
+  const R = sichtbareReiter(), i = R.indexOf(reiter), weiter = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (weiter) { e.preventDefault(); zeigeReiter(R[(i + weiter + R.length) % R.length], true); }
+  if (e.key === 'Home') { e.preventDefault(); zeigeReiter(R[0], true); }
+  if (e.key === 'End') { e.preventDefault(); zeigeReiter(R.at(-1), true); }
 });
+
+/* ---------------------------------------------------------------- Wasser: eigener Reiter, sobald Kraftwerke es brauchen (Kohle, Kernkraft) */
+function zeichneWasser() {
+  const gruppen = geo ? kraftwerksGruppen().filter((g) => g.wasser > 0) : [];
+  const da = gruppen.length > 0;
+  $('#r-wasser').hidden = !da;
+  if (!da) { if (reiter === 'wasser') zeigeReiter('lage'); return; }
+  const v = verteilung('Water'), rest = v.angebot - v.bedarf, knapp = rest < -0.5;
+  $('#wasser-bedarf').textContent = fmt(v.bedarf);
+  $('#wasser-angebot').textContent = fmt(v.angebot);
+  const skala = Math.max(v.angebot, v.bedarf, 1);
+  $('#wasser-ist').style.width = `${(v.bedarf / skala) * 100}%`;
+  $('#wasser-ist').classList.toggle('mangel', knapp);
+  $('#wasser-grenze').style.left = `calc(${(v.angebot / skala) * 100}% - 1px)`;
+  const strom = v.nutzer.filter((g) => g.strom).reduce((x, g) => x + g.wert, 0);
+  const saetze = [tr('Die Kraftwerke brauchen bei Volllast {0} m³ Kühlwasser pro Minute, die Pumpen schaffen {1} m³.', menge(strom), menge(v.angebot))];
+  if (v.bedarf - strom > 0.5) saetze.push(tr('Andere Verbraucher nehmen davon {0} m³.', menge(v.bedarf - strom)));
+  saetze.push(knapp ? tr('Es fehlen {0} m³: Nicht alle Kraftwerke laufen dann voll.', menge(-rest)) : tr('Es bleiben {0} m³ übrig.', menge(Math.max(0, rest))));
+  const ohne = gruppen.reduce((x, g) => x + g.ohneWasser.length, 0);
+  if (ohne) saetze.push(tr('{0} Kraftwerke stehen gerade ohne Wasser.', fmt(ohne)));
+  $('#wasser-hinweis').textContent = saetze.join(' ');
+  $('#wasser-hinweis').classList.toggle('warn', knapp || ohne > 0);
+  zeigeVerteilung('Water', $('#wasser-verteilung'));
+}
 
 /* ---------------------------------------------------------------- Zu tun: das Dringendste aus allen Auswertungen */
 let letzteEngpaesse = [], stehendeGruppen = [];
@@ -1017,6 +1068,7 @@ function kraftwerksGruppen() {
 }
 const spanne = (s) => (s < 90 ? tr('{0} Sekunden', fmt(Math.max(1, Math.round(s)))) : s < 5400 ? tr('{0} Minuten', fmt(Math.round(s / 60))) : tr('{0} Stunden', fmt(s / 3600, 1)));
 function zeichneKraftwerke() {
+  zeichneWasser();
   if (!lager?.kraftwerke || !schichten.maschinen) return;
   const stand = new Map(lager.kraftwerke.map((k) => [key(k.x, k.y), k]));
   schichten.maschinen.querySelectorAll('circle.kraftwerk').forEach((c) => {
@@ -1212,6 +1264,7 @@ function zeichnePlaner() {
   if ($('#plan-ergebnis').hidden) return;
   const g = planGrundlage();
   const e = plane({ rezepte: rezepte.rezepte, frei: g.frei, roh: g.roh, genutzt: g.genutzt, ziele });
+  letzterPlan = { e, ziele };
 
   // Zusammenfassung: was gebaut werden muss und was an Rohstoffen fehlt
   const proTyp = {}; // jede Maschine läuft nur mit einem Rezept: je Schritt aufrunden, dann zählen
@@ -1288,7 +1341,64 @@ function zeichnePlaner() {
     li.append(b, p); rl.appendChild(li);
   }
   $('#plan-roh').previousElementSibling.hidden = !e.roh.length;
+  $('#plan-gross').hidden = !breit();
+  if (!$('#plan-overlay').hidden) zeichnePlanUebersicht();
 }
+// Große Übersicht: der geplante Baum als Kette über die ganze Fensterbreite (nur auf breiten Bildschirmen)
+let letzterPlan = null;
+const breit = () => matchMedia('(min-width: 900px)').matches;
+function zeichnePlanUebersicht() {
+  if (!letzterPlan) return;
+  const { e, ziele } = letzterPlan;
+  const wurzel = ziele.length === 1 ? ziele[0].item : (plan.meilenstein ? tr('Meilenstein „{0}“', dt(plan.meilenstein.n)) : tr('Plan'));
+  const links = [], produkte = {}, zeile = new Map(e.zeilen.map((z) => [z.item, z]));
+  for (const z of e.zeilen) {
+    produkte[z.item] = { prod: z.bedarf };
+    for (const [i, v] of z.ein || []) links.push([i, z.item, v]);
+  }
+  for (const r of e.roh) produkte[r.item] = { prod: r.bedarf };
+  const fehlt = new Map(e.roh.filter((r) => r.fehlt > 0.05 && !r.hand).map((r) => [r.item, r.fehlt]));
+  if (ziele.length > 1) {
+    produkte[wurzel] = { prod: ziele.reduce((a, z) => a + z.menge, 0) };
+    for (const z of ziele) links.push([z.item, wurzel, z.menge]);
+  }
+  const kopf = $('#plan-gross-summe');
+  kopf.replaceChildren(...[...$('#plan-summe').childNodes].map((n) => n.cloneNode(true)));
+  const h = {
+    dt, fmt, iconUrl,
+    dtm: (n) => (n === wurzel && ziele.length > 1 ? n : dtm(n)),
+    maschinenText: (n) => {
+      const z = zeile.get(n);
+      if (!z) return e.roh.find((r) => r.item === n)?.hand ? tr('von Hand oder aus dem Lager') : '';
+      if (z.gesperrt) return tr('Rezept gesperrt');
+      if (z.anzahl == null) return tr('aus freier Kapazität');
+      return `+${stueckzahl(aufrunden(z.anzahl), z.maschine)}`;
+    },
+    mangel: (n) => fehlt.get(n) || 0,
+    aufKarte: (n) => { schliessePlanUebersicht(); $('#suche').value = dtm(n); suche(true); },
+  };
+  zeichneKette(wurzel, links, produkte, true, $('#plan-gross-kette'), h);
+}
+function oeffnePlanUebersicht() {
+  if (!breit() || !letzterPlan || $('#plan-ergebnis').hidden) return;
+  $('#plan-overlay').hidden = false;
+  document.body.classList.add('plan-offen');
+  zeichnePlanUebersicht();
+  $('#plan-gross-zu').focus();
+}
+function schliessePlanUebersicht() {
+  if ($('#plan-overlay').hidden) return;
+  $('#plan-overlay').hidden = true;
+  document.body.classList.remove('plan-offen');
+  $('#plan-gross').focus();
+}
+$('#plan-gross').addEventListener('click', oeffnePlanUebersicht);
+$('#plan-gross-zu').addEventListener('click', schliessePlanUebersicht);
+$('#plan-overlay').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) schliessePlanUebersicht(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('#plan-overlay').hidden) { ev.stopPropagation(); schliessePlanUebersicht(); } }, true);
+for (const f of ['#plan-item', '#plan-menge']) $(f).addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); oeffnePlanUebersicht(); } });
+addEventListener('resize', () => { $('#plan-gross').hidden = !breit() || $('#plan-ergebnis').hidden; if (!$('#plan-overlay').hidden) { if (breit()) zeichnePlanUebersicht(); else schliessePlanUebersicht(); } });
+
 function planAusFormular() {
   const text = $('#plan-item').value, menge = parseFloat($('#plan-menge').value.replace(',', '.'));
   const item = planName(text), fehler = $('#plan-fehler');
@@ -1304,6 +1414,7 @@ function planeMeilenstein(m, springen = true) {
   $('#plan-minuten').value = plan.minuten;
   $('#plan-fehler').hidden = true;
   zeichnePlaner(); merkeAdresse();
+  if (springen) oeffnePlanUebersicht();
   if (springen) $('#plan').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 $('#plan-item').addEventListener('input', planAusFormular);
