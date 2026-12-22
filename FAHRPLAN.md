@@ -29,7 +29,7 @@ Bisher zeigt der Werkplan nur den Augenblick. Viele Fragen brauchen aber den Ver
 - **Meilensteine als Ziel:** Ein Klick auf einen offenen Meilenstein zeigt die Ketten für alle Teile, die noch fehlen.
 - **Alternative Rezepte:** Hinweis, wenn ein freigeschaltetes Rezept einen Engpass umgehen würde.
 
-## v0.5.0: Benachrichtigen und öffnen (umgesetzt im Zweig `v0.5`, noch nicht veröffentlicht)
+## v0.5.0: Benachrichtigen und öffnen (veröffentlicht als v0.5.0, Ergänzungen in v0.5.1)
 
 - **Benachrichtigungen** bei Stromausfall, durchgebrannter Sicherung, leeren Kraftwerken oder fehlendem Wasser. Der Versand läuft über einen Webhook, etwa für Discord, ntfy oder Home Assistant. Die Sicherung meldet FRM schon heute (`FuseTriggered`).
 - **Englische Oberfläche**, damit Spieler außerhalb des deutschen Sprachraums den Werkplan nutzen können. Die Namen aus dem Spiel gibt es schon in allen Sprachen.

@@ -247,7 +247,7 @@ function leseAdresse() {
   if (p.get('planms')) planAdresse = { ms: p.get('planms').split('|').slice(0, MAX_MS), minuten: parseInt(p.get('planmin'), 10) > 0 ? parseInt(p.get('planmin'), 10) : 60 };
   else if (p.get('plan')) {
     const i = p.get('plan').lastIndexOf(':'), menge = parseFloat(p.get('plan').slice(i + 1));
-    if (i > 0 && menge > 0) planAdresse = { einzel: { item: p.get('plan').slice(0, i), menge } };
+    if (i > 0 && menge > 0 && menge < 1e7) planAdresse = { einzel: { item: p.get('plan').slice(0, i), menge } };
   }
   uebernehmePlan();
   const r = p.get('tafel') || (REITER.includes(location.hash.slice(1)) ? location.hash.slice(1) : null); // auch alte Links wie #ziele

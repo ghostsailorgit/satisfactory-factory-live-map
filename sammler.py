@@ -153,6 +153,7 @@ def build_geo():
     xs = [p["x"] for p in machines + generators + extractors] + [v for _, l in belt_lines for v in l[0::2]]
     ys = [p["y"] for p in machines + generators + extractors] + [v for _, l in belt_lines for v in l[1::2]]
     pad = 120
+    xs, ys = xs or [0], ys or [0]  # frische Welt ohne Bauten: eine leere Karte statt Abbruch
     bounds = [min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad]
     near = lambda x, y: bounds[0] - 600 <= x <= bounds[2] + 600 and bounds[1] - 600 <= y <= bounds[3] + 600
     res = [{"t": n["Name"], "p": n.get("Purity", ""), "x": m(n["location"]["x"]), "y": m(n["location"]["y"]), "e": bool(n.get("Exploited"))}
@@ -451,7 +452,7 @@ ISC_PLAETZE = 48  # ein Industrial Storage Container: 48 Plätze – die Einheit
 
 def build_lager():
     kisten, summe, wo, stapel = [], {}, {}, {}
-    for i, k in enumerate(frm("getStorageInv")):
+    for i, k in enumerate(k for k in frm("getStorageInv") if (k.get("location") or {}).get("x") is not None):
         inv = {}
         for s in k.get("Inventory", []):
             inv[s["Name"]] = inv.get(s["Name"], 0) + s["Amount"]
@@ -510,7 +511,7 @@ def build_ziele():
     offen = [sch for sch in plaene if sch.get("Type") == "Milestone" and not sch.get("Purchased") and not sch.get("Locked")]
     meilensteine = [{"n": sch["Name"], "stufe": sch.get("TechTier"), "kosten": kosten(sch.get("Cost", [])),
                      "bringt": [r["Name"] for r in sch.get("Recipes", [])]} for sch in offen]
-    meilensteine.sort(key=lambda x: (x["stufe"], x["n"]))
+    meilensteine.sort(key=lambda x: (x["stufe"] or 0, x["n"]))
     gebraucht = {c[0] for m in meilensteine for c in m["kosten"]} | {t[0] for t in (aufzug or {}).get("teile", [])}
     gesperrt = {n: freischalter[n]["Name"] for n in gebraucht if n in freischalter and not freischalter[n].get("Purchased")}
     phase = sorted({sch.get("TechTier") for sch in plaene if sch.get("Type") == "Milestone" and sch.get("LockedPhase")})
@@ -844,18 +845,27 @@ def pub_bytes(pt):
     return b"\x04" + pt[0].to_bytes(32, "big") + pt[1].to_bytes(32, "big")
 
 
+VAPID_LOCK = threading.Lock()
+VAPID_PAAR = None  # (d, Punkt): einmal gelesen oder erzeugt, danach aus dem Speicher (die Punktrechnung in Python ist langsam)
+
+
 def vapid_schluessel():
     """Absender-Schlüsselpaar: wird einmal erzeugt und in /cache aufbewahrt (der private Teil wird nie ausgegeben)."""
-    pfad = f"{CACHE}/vapid.json"
-    try:
-        with open(pfad) as f: d = int(json.load(f)["d"], 16)
-        return d, _pt_mul(d, (P256["gx"], P256["gy"]))
-    except (OSError, ValueError, KeyError):
-        d, pt = ec_schluessel()
-        os.makedirs(CACHE, exist_ok=True)
-        fd = os.open(pfad, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as f: json.dump({"d": f"{d:064x}"}, f)
-        return d, pt
+    global VAPID_PAAR
+    with VAPID_LOCK:  # sonst könnten zwei Aufrufe beim ersten Start verschiedene Schlüssel erzeugen
+        if VAPID_PAAR:
+            return VAPID_PAAR
+        pfad = f"{CACHE}/vapid.json"
+        try:
+            with open(pfad) as f: d = int(json.load(f)["d"], 16)
+            VAPID_PAAR = (d, _pt_mul(d, (P256["gx"], P256["gy"])))
+        except (OSError, ValueError, KeyError):
+            d, pt = ec_schluessel()
+            os.makedirs(CACHE, exist_ok=True)
+            fd = os.open(pfad, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f: json.dump({"d": f"{d:064x}"}, f)
+            VAPID_PAAR = (d, pt)
+        return VAPID_PAAR
 
 
 def vapid_kopf(endpoint, absender, schluessel=None, jetzt=None):
@@ -875,9 +885,12 @@ push_lock = threading.Lock()
 
 
 def push_erlaubt(endpoint):
-    u = urllib.parse.urlparse(endpoint if isinstance(endpoint, str) else "")
-    h = (u.hostname or "").lower()
-    return u.scheme == "https" and not u.port and any(h == x or (x.startswith(".") and h.endswith(x)) for x in PUSH_HOSTS)
+    try:
+        u = urllib.parse.urlparse(endpoint if isinstance(endpoint, str) else "")
+        h, port = (u.hostname or "").lower(), u.port  # u.port wirft bei kaputter Portangabe
+    except ValueError:
+        return False
+    return u.scheme == "https" and not port and not u.username and any(h == x or (x.startswith(".") and h.endswith(x)) for x in PUSH_HOSTS)
 
 
 def lies_push():
@@ -913,12 +926,20 @@ def push_abmelden(endpoint):
         schreibe_push([x for x in lies_push() if x["endpoint"] != endpoint])
 
 
+class _KeineUmleitung(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None  # die Kennung geht nur an den Push-Dienst aus der Liste, nie an eine Weiterleitung
+
+
+OHNE_UMLEITUNG = urllib.request.build_opener(_KeineUmleitung)
+
+
 def push_senden(abo, urgency="high"):
     """Leeres Push-Signal an eine Anmeldung. Gibt zurück: True (angekommen), False (Fehler), None (Anmeldung ist abgelaufen)."""
     try:
         req = urllib.request.Request(abo["endpoint"], data=b"", method="POST", headers={
             "Authorization": vapid_kopf(abo["endpoint"], abo["origin"]), "TTL": "3600", "Urgency": urgency, "Content-Length": "0"})
-        with urllib.request.urlopen(req, timeout=15):
+        with OHNE_UMLEITUNG.open(req, timeout=15):
             return True
     except urllib.error.HTTPError as e:
         return None if e.code in (404, 410) else False
@@ -931,12 +952,16 @@ TEXTE_TEST = {"de": "Testnachricht: So melden sich Störungen.", "en": "Test mes
 MELDUNGEN = []  # zuletzt gemeldet: [{"id","t","titel","text","fuer"}], der Service Worker holt sie nach dem Signal
 
 
+MELDE_LOCK = threading.Lock()  # mehrere Meldungen gleichzeitig (je eigener Thread) dürfen meldungen.json nicht gegeneinander überschreiben
+
+
 def melde(titel, text, nur=None):
     """Eine Meldung merken (meldungen.json) und alle Anmeldungen anstoßen; `nur` = nur diese Anmeldung (Testnachricht)."""
     eintrag = {"id": secrets.token_hex(6), "t": int(time.time()), "titel": titel, "text": text}
     if nur: eintrag["fuer"] = push_id(nur["endpoint"])
-    MELDUNGEN.append(eintrag); del MELDUNGEN[:-20]
-    write("meldungen.json", MELDUNGEN)
+    with MELDE_LOCK:
+        MELDUNGEN.append(eintrag); del MELDUNGEN[:-20]
+        write("meldungen.json", MELDUNGEN)
     for abo in [nur] if nur else lies_push():
         if push_senden(abo) is None: push_abmelden(abo["endpoint"])  # Browser hat die Anmeldung zurückgezogen
 
@@ -953,6 +978,8 @@ def loop(fn, interval, name):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    timeout = 20  # hängende oder absichtlich langsame Verbindungen geben ihren Thread wieder frei
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=SITE, **kw)
 
@@ -992,9 +1019,19 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         """Anmeldung für Browser-Benachrichtigungen. Kleine Körper, nur diese vier Wege."""
         p = urllib.parse.urlparse(self.path).path
+        # Nur die eigene Seite darf anmelden: ein fremdes Skript im Browser des Nutzers soll weder Anmeldungen verdrängen noch Tests auslösen.
+        # JSON als Inhaltstyp erzwingt bei fremden Seiten eine Vorabfrage, die dieser Server nicht beantwortet.
+        herkunft = self.headers.get("Origin")
+        if (herkunft and urllib.parse.urlparse(herkunft).netloc not in (self.headers.get("Host"), self.headers.get("X-Forwarded-Host"))) or \
+                not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            self.close_connection = True
+            return self.antwort(403)
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            daten = json.loads(self.rfile.read(n)) if 0 < n <= 4096 else {}
+            if not 0 < n <= 4096:
+                self.close_connection = True  # den Körper nicht lesen: danach wäre die Verbindung nicht mehr sauber
+                return self.antwort(400)
+            daten = json.loads(self.rfile.read(n))
         except (ValueError, OSError):
             return self.antwort(400)
         if not isinstance(daten, dict) or p not in ("/push/anmelden", "/push/abmelden", "/push/test"):
@@ -1031,6 +1068,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                         "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         super().end_headers()
 
     def log_message(self, *a):

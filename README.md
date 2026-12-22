@@ -107,7 +107,8 @@ werkplan.example.org {
 ```
 
 - Die Anmeldung gilt für die ganze Seite. Das Manifest wird mit `crossorigin="use-credentials"` geladen, damit die Installation hinter Basic Auth klappt.
-- Der Port 8095 selbst darf nicht aus dem Internet erreichbar sein, nur der Proxy.
+- Der Port 8095 selbst darf nicht aus dem Internet erreichbar sein, nur der Proxy. Wer ihn nur lokal braucht, setzt in `.env` `WERKPLAN_PORT=127.0.0.1:8095` (der Proxy läuft dann auf demselben Rechner).
+- Der Sammler schickt Sicherheits-Kopfzeilen (Content-Security-Policy, nosniff) und nimmt Anmeldungen für Benachrichtigungen nur von der eigenen Seite an (Herkunft muss zum `Host`- oder `X-Forwarded-Host`-Kopf passen).
 - Der Werkplan liest vom Spielserver nur; schreibend sind lediglich `/push/anmelden`, `/push/abmelden` und `/push/test`.
 
 ### Prometheus
