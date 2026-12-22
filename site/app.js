@@ -1,5 +1,4 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
-import { zeichneFluss } from './fluss.js';
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
 import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE } from './planer.js';
@@ -353,7 +352,6 @@ let ansicht = 'karte';
 // Ketten pro Endprodukt; „Alles“ zeigt das große Flussdiagramm. Wasser nur auf Wunsch, es würde sonst alles überragen.
 let gewaehlteKette = null, mitWasser = false;
 try { mitWasser = localStorage.getItem('werkplan-wasser') === '1'; } catch { /* privat surfen */ }
-const SENKEN_NAMEN = ['Kraftwerke', 'Lager und Überschuss']; // Schlüssel der Senken aus dem Sammler, angezeigt übersetzt
 const kettenMangel = (n) => { const p = live?.products?.[n]; return p && p.cons - p.prod > 1 ? p.cons - p.prod : 0; };
 function maschinenText(name) {
   const m = geo?.machines.filter((x) => x.r && x.out[0] === name) || [];
@@ -391,21 +389,16 @@ function fluss() {
   const wasserWirkt = alles ? kette.some(([a]) => a === 'Water') : nutztWasser(kette, gewaehlteKette);
   $('#wasser').hidden = !wasserWirkt;
   $('#wasser').setAttribute('aria-checked', String(mitWasser));
-  $('#fluss').toggleAttribute('hidden', !alles); $('#ketten').hidden = alles; // SVG kennt .hidden nicht, nur das Attribut
-  const ohneWasser = mitWasser ? kette : kette.filter(([a]) => a !== 'Water');
-  if (alles) {
-    zeichneFluss($('#fluss'), ohneWasser, live.products, iconUrl, (n) => (SENKEN_NAMEN.includes(n) ? tr(n) : dtm(n)), Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 150); // am Handy breiter als der Schirm: seitlich wischen
-  } else {
-    zeichneKette(gewaehlteKette, kette, live.products, mitWasser, $('#ketten'), {
-      dt, dtm, fmt, iconUrl, maschinenText, mangel: kettenMangel,
-      aufKarte: (n) => { $('[data-ansicht=karte]').click(); zeigeImPlan(n); },
-    });
-  }
+  // Eine Kette oder, bei „Alles“, alle Endprodukte zusammen: dieselben Karten, nur mehr davon
+  zeichneKette(alles ? ende.map((e) => e.n) : gewaehlteKette, kette, live.products, mitWasser, $('#ketten'), {
+    dt, dtm, fmt, iconUrl, maschinenText, mangel: kettenMangel,
+    aufKarte: (n) => { $('[data-ansicht=karte]').click(); zeigeImPlan(n); },
+  });
   // Strom: Brennstoff gehört zu den Kraftwerken, hier nur als Satz
   const strom = kette.filter(([, b, v]) => b === 'Kraftwerke' && v > 0.05);
   const satz = $('#ketten-strom');
   satz.replaceChildren();
-  if (strom.length && !alles) {
+  if (strom.length) {
     const teile = strom.map(([a, , v]) => (a === 'Water' ? tr('{0} m³ Kühlwasser', fmt(v)) : `${fmt(v, v < 10 ? 1 : 0)} ${dtm(a)}`));
     satz.append(tr('Für Strom gehen außerdem {0} pro Minute in die Kraftwerke. ', aufzaehlung(teile)));
     const b = document.createElement('button');

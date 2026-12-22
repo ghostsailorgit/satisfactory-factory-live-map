@@ -18,7 +18,7 @@ function el(tag, cls, parent, text) {
 
 // Alles, was in ein Produkt einfließt (rückwärts), ohne Kraftwerke und Lager
 function vorgaenger(links, ziel) {
-  const drin = new Set([ziel]);
+  const drin = new Set([].concat(ziel)); // ein Ziel oder mehrere (Ansicht „Alles“)
   for (let neu = true; neu;) {
     neu = false;
     for (const [a, b] of links) if (drin.has(b) && !drin.has(a)) { drin.add(a); neu = true; }
@@ -42,13 +42,15 @@ export function endprodukte(kette, mitWasser) {
 }
 
 /**
- * Zeichnet die Kette für ein Endprodukt.
+ * Zeichnet die Kette für ein Endprodukt, oder (ziel als Liste) für mehrere zusammen.
  * h = { dt, dtm, fmt, iconUrl, maschinenText(name), mangel(name), aufKarte(name) }
  */
-export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
+export function zeichneKette(zielOderListe, kette, produkte, mitWasser, behaelter, h) {
   behaelter.replaceChildren();
+  const ziele = [].concat(zielOderListe), ziel = ziele[0];
+  if (!kette.length || !ziele.length) { el('p', 'hinweis', behaelter, tr('Gerade fließt nichts – keine Maschine meldet Produktion.')); return; }
   const links = kette.filter(([a, b, v]) => !SENKEN.includes(b) && v > 0 && (mitWasser || a !== 'Water'));
-  const drin = vorgaenger(links, ziel);
+  const drin = vorgaenger(links, ziele);
   const eigene = links.filter(([a, b]) => drin.has(a) && drin.has(b));
 
   // Stufe: längster Weg ab den Rohstoffen
@@ -76,7 +78,7 @@ export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
     const stufeEl = el('div', 'kette-stufe', bahn);
     for (const n of reihe) {
       const p = produkte[n] || { prod: 0 }, fehlt = h.mangel(n), roh = !eigene.some(([, b]) => b === n);
-      const k = el('button', `kette-karte${roh ? ' roh' : ''}${fehlt ? ' mangel' : ''}${n === ziel ? ' ziel' : ''}`, stufeEl);
+      const k = el('button', `kette-karte${roh ? ' roh' : ''}${fehlt ? ' mangel' : ''}${ziele.includes(n) ? ' ziel' : ''}`, stufeEl);
       k.type = 'button';
       k.title = tr('{0} im Lageplan zeigen', h.dtm(n));
       const kopf = el('span', 'kk-name', k);
@@ -88,7 +90,7 @@ export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
       const m = h.maschinenText(n);
       if (m) el('span', 'kk-zeile', k, m);
       if (fehlt) el('span', 'kk-zeile fehlt', k, tr('{0} / min fehlen', menge(n, fehlt)));
-      if (n === ziel) {
+      if (ziele.includes(n)) {
         const lager = kette.find(([a, b]) => a === n && b === 'Lager und Überschuss')?.[2] || 0;
         if (lager > 0.05) el('span', 'kk-zeile lager', k, tr('{0} / min ins Lager', menge(n, lager)));
       }
@@ -117,6 +119,7 @@ export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
     return { l: Math.min(...rs.map((x) => x.left)) - box.left, r: Math.max(...rs.map((x) => x.right)) - box.left, karten: rs.map((x) => ({ t: x.top - box.top, b: x.bottom - box.top })) };
   });
   const kurve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
+  const pfade = [];
   for (const [a, b, v] of eigene) {
     const ra = r(a), rb = r(b);
     let x = ra.r, y = (ra.t + ra.b) / 2;
@@ -142,10 +145,25 @@ export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
     p.setAttribute('stroke-width', (1.5 + Math.sqrt(v) * 0.35).toFixed(1));
     if (h.mangel(a)) p.setAttribute('class', 'knapp');
     svg.appendChild(p);
+    pfade.push({ a, b, p });
     const t = document.createElementNS(NS, 'text');
     t.setAttribute('x', etikett[0]); t.setAttribute('y', etikett[1] - 6); t.setAttribute('text-anchor', 'middle');
     t.textContent = menge(a, v);
     svg.appendChild(t);
   }
   svg.setAttribute('width', bahn.scrollWidth); svg.setAttribute('height', bahn.scrollHeight);
+
+  // Fährt man über eine Karte, bleibt nur ihr Weg sichtbar: alles, was in sie hineinfließt und was aus ihr herausgeht
+  const weg = (n) => {
+    const an = new Set();
+    const lauf = (m, vor) => { for (const f of pfade) if ((vor ? f.b : f.a) === m && !an.has(f)) { an.add(f); lauf(vor ? f.a : f.b, vor); } };
+    lauf(n, true); lauf(n, false);
+    return an;
+  };
+  for (const [n, k] of karten) {
+    const zeigen = () => { const an = weg(n); for (const f of pfade) f.p.classList.toggle('abseits', !an.has(f)); };
+    const loeschen = () => { for (const f of pfade) f.p.classList.remove('abseits'); };
+    k.addEventListener('pointerenter', zeigen); k.addEventListener('focus', zeigen);
+    k.addEventListener('pointerleave', loeschen); k.addEventListener('blur', loeschen);
+  }
 }

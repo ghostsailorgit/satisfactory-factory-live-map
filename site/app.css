@@ -196,8 +196,6 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .ansicht button[aria-selected="true"] { background: var(--linie); color: var(--text); }
 .plan.zeigt-fluss .nur-karte, .plan.zeigt-fluss #karte { display: none; }
 #fluss-rahmen { position: absolute; inset: 0; overflow: auto; padding: 64px 0 12px; }
-#fluss { display: block; }
-#fluss[hidden] { display: none; }
 
 /* Ketten pro Endprodukt */
 .ketten-kopf { display: flex; align-items: flex-start; gap: 12px; padding: 10px 24px 20px; }
@@ -236,15 +234,6 @@ h2 .einheit { font: 400 14px Barlow, sans-serif; color: var(--leise); }
 .kette-linien text { fill: var(--leise); font: 500 12px Barlow, sans-serif; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--grund); stroke-width: 4px; stroke-linejoin: round; }
 .ketten-strom { margin: 22px 24px 0; max-width: 70ch; color: var(--leise); font-size: 14px; }
 .ketten-strom:empty { display: none; }
-.fluss-band { opacity: .38; transition: opacity .15s; }
-.fluss-band.an { opacity: .85; }
-.fluss-band.aus2 { opacity: .08; }
-.fluss-knoten { cursor: pointer; }
-.fluss-knoten rect { rx: 2; }
-.fluss-name, .fluss-menge, .fluss-mangel { paint-order: stroke; stroke: var(--grund); stroke-width: 4px; stroke-linejoin: round; }
-.fluss-name { fill: var(--text); font: 500 14px Barlow, sans-serif; }
-.fluss-menge { fill: var(--leise); font: 600 14px "Barlow Condensed", sans-serif; }
-.fluss-mangel { fill: var(--warn); font: 500 13px Barlow, sans-serif; }
 .plan-werkzeug button, .ebenen {
   background: color-mix(in srgb, var(--flaeche) 92%, transparent); border: 1px solid var(--linie); border-radius: 6px;
 }
@@ -485,3 +474,5 @@ body.plan-offen { overflow: hidden; }
 
 .mehr:disabled { color: var(--leise); cursor: not-allowed; opacity: .6; }
 .mehr:disabled:hover { text-decoration: none; }
+
+.kette-linien path.abseits { opacity: .08; }
