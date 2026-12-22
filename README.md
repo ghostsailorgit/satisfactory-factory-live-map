@@ -68,6 +68,18 @@ docker compose up -d
 
 Danach ist die Seite unter `http://<host>:8095` erreichbar.
 
+### Fertiges Image statt Klon
+
+Wer nichts klonen will, nimmt das Image aus der GitHub Container Registry. Es enthält Sammler und Seite, eingebunden wird nur ein Volume für den Cache:
+
+```bash
+curl -O https://raw.githubusercontent.com/ghostsailorgit/satisfactory-factory-live-map/main/compose.image.yml
+curl -o .env https://raw.githubusercontent.com/ghostsailorgit/satisfactory-factory-live-map/main/.env.example   # FRM_URL eintragen
+docker compose -f compose.image.yml up -d
+```
+
+`WERKPLAN_VERSION` in der `.env` legt die Version fest (Standard `latest`). Das Image entsteht automatisch, wenn im Repo ein Tag `v…` gesetzt wird (`.github/workflows/image.yml`), und läuft mit denselben Einschränkungen wie die Compose-Datei: Benutzer 1000, Dateisystem schreibgeschützt, keine zusätzlichen Rechte.
+
 ### Einzelspieler
 
 FRM läuft auch im Einzelspieler-Spiel. Dann ist der Spiel-PC der Server:
