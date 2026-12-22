@@ -22,7 +22,7 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
 Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json, rezepte.json, verlauf.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
-import json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, hashlib, secrets, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 FRM = os.environ.get("FRM_URL", "http://localhost:8080").rstrip("/")
@@ -772,17 +772,173 @@ def lies_wache():
 
 
 def build_wache():
+    if not WEBHOOK_URL and not lies_push():
+        return  # niemand zu benachrichtigen: den Spielserver nicht fragen
     s = frm("getSessionInfo")
     s = s[0] if isinstance(s, list) else s
     st = messung(frm("getPower"), frm("getGenerators"), bool(s.get("IsPaused")))
     zustand, meldungen = pruefe(lies_wache(), st)
     for titel, text in meldungen:
-        threading.Thread(target=sende, args=(titel, text), daemon=True).start()  # ein toter Webhook hält die Abfrage nicht auf
+        if WEBHOOK_URL:
+            threading.Thread(target=sende, args=(titel, text), daemon=True).start()  # ein toter Webhook hält die Abfrage nicht auf
+        threading.Thread(target=melde, args=(titel, text), daemon=True).start()
     if meldungen or zustand != lies_wache():
         tmp = f"{CACHE}/.wache.json"
         with open(tmp, "w") as f:
             json.dump(zustand, f)
         os.replace(tmp, f"{CACHE}/wache.json")  # überlebt einen Neustart: sonst käme mitten in einer Störung alles noch einmal
+
+
+# ---------------------------------------------------------------- Browser-Benachrichtigungen (Web Push)
+# Das Spiel schickt der Push-Dienst des Browsers (Google, Mozilla, Apple, Microsoft) ein leeres Signal; der Service Worker holt dann
+# meldungen.json und zeigt die Meldung. So braucht es keine Verschlüsselung der Nutzdaten, nur die Signatur der Absender-Kennung (VAPID, ES256).
+# P-256 ist hier selbst gerechnet, weil die Standardbibliothek keine elliptischen Kurven kennt; die Probe vergleicht mit Node.js.
+P256 = dict(p=0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF, n=0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551,
+            b=0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B,
+            gx=0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296, gy=0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5)
+
+
+def _pt_add(a, b):
+    """Addition auf der Kurve (affine Koordinaten, None = unendlich fern)."""
+    p = P256["p"]
+    if a is None: return b
+    if b is None: return a
+    (x1, y1), (x2, y2) = a, b
+    if x1 == x2:
+        if (y1 + y2) % p == 0: return None
+        l = (3 * x1 * x1 - 3) * pow(2 * y1, -1, p) % p
+    else:
+        l = (y2 - y1) * pow(x2 - x1, -1, p) % p
+    x3 = (l * l - x1 - x2) % p
+    return x3, (l * (x1 - x3) - y1) % p
+
+
+def _pt_mul(k, pt):
+    r = None
+    while k:
+        if k & 1: r = _pt_add(r, pt)
+        pt = _pt_add(pt, pt); k >>= 1
+    return r
+
+
+def b64u(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def ec_schluessel():
+    d = secrets.randbelow(P256["n"] - 1) + 1
+    return d, _pt_mul(d, (P256["gx"], P256["gy"]))
+
+
+def ec_signiere(d, nachricht):
+    """ECDSA P-256 mit SHA-256, Ergebnis r‖s zu je 32 Byte (Form für JWT/ES256)."""
+    n = P256["n"]; z = int.from_bytes(hashlib.sha256(nachricht).digest(), "big")
+    while True:
+        k = secrets.randbelow(n - 1) + 1
+        r = _pt_mul(k, (P256["gx"], P256["gy"]))[0] % n
+        sg = pow(k, -1, n) * (z + r * d) % n
+        if r and sg: return r.to_bytes(32, "big") + sg.to_bytes(32, "big")
+
+
+def pub_bytes(pt):
+    return b"\x04" + pt[0].to_bytes(32, "big") + pt[1].to_bytes(32, "big")
+
+
+def vapid_schluessel():
+    """Absender-Schlüsselpaar: wird einmal erzeugt und in /cache aufbewahrt (der private Teil wird nie ausgegeben)."""
+    pfad = f"{CACHE}/vapid.json"
+    try:
+        with open(pfad) as f: d = int(json.load(f)["d"], 16)
+        return d, _pt_mul(d, (P256["gx"], P256["gy"]))
+    except (OSError, ValueError, KeyError):
+        d, pt = ec_schluessel()
+        os.makedirs(CACHE, exist_ok=True)
+        fd = os.open(pfad, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f: json.dump({"d": f"{d:064x}"}, f)
+        return d, pt
+
+
+def vapid_kopf(endpoint, absender, schluessel=None, jetzt=None):
+    """Kopfzeile Authorization für einen Push-Aufruf. aud = Herkunft des Push-Dienstes, sub = Adresse dieser Seite, Gültigkeit 12 Stunden."""
+    d, pt = schluessel or vapid_schluessel()
+    u = urllib.parse.urlparse(endpoint)
+    kopf = b64u(json.dumps({"typ": "JWT", "alg": "ES256"}, separators=(",", ":")).encode())
+    inhalt = b64u(json.dumps({"aud": f"{u.scheme}://{u.netloc}", "exp": int(jetzt or time.time()) + 12 * 3600, "sub": absender}, separators=(",", ":")).encode())
+    sig = ec_signiere(d, f"{kopf}.{inhalt}".encode())
+    return f"vapid t={kopf}.{inhalt}.{b64u(sig)}, k={b64u(pub_bytes(pt))}"
+
+
+# Nur die Push-Dienste der Browser: sonst könnte jeder, der die Seite erreicht, den Sammler beliebige Adressen im Netz aufrufen lassen
+PUSH_HOSTS = ["fcm.googleapis.com", ".push.services.mozilla.com", "web.push.apple.com", ".push.apple.com", ".notify.windows.com"]
+PUSH_MAX = 20
+push_lock = threading.Lock()
+
+
+def push_erlaubt(endpoint):
+    u = urllib.parse.urlparse(endpoint if isinstance(endpoint, str) else "")
+    h = (u.hostname or "").lower()
+    return u.scheme == "https" and not u.port and any(h == x or (x.startswith(".") and h.endswith(x)) for x in PUSH_HOSTS)
+
+
+def lies_push():
+    try:
+        with open(f"{CACHE}/push.json") as f: return json.load(f)
+    except (OSError, ValueError): return []
+
+
+def schreibe_push(liste):
+    tmp = f"{CACHE}/.push.json"
+    with open(tmp, "w") as f: json.dump(liste, f)
+    os.replace(tmp, f"{CACHE}/push.json")
+
+
+def push_id(endpoint):
+    return hashlib.sha256(endpoint.encode()).hexdigest()[:16]
+
+
+def push_anmelden(daten):
+    """Eine Anmeldung des Browsers speichern. Gibt True zurück, wenn sie gültig war."""
+    ep, herkunft = daten.get("endpoint"), daten.get("origin")
+    if not push_erlaubt(ep) or not (isinstance(herkunft, str) and urllib.parse.urlparse(herkunft).scheme == "https"):
+        return False
+    with push_lock:
+        liste = [x for x in lies_push() if x["endpoint"] != ep]
+        liste.append({"endpoint": ep, "origin": herkunft[:200]})
+        schreibe_push(liste[-PUSH_MAX:])
+    return True
+
+
+def push_abmelden(endpoint):
+    with push_lock:
+        schreibe_push([x for x in lies_push() if x["endpoint"] != endpoint])
+
+
+def push_senden(abo, urgency="high"):
+    """Leeres Push-Signal an eine Anmeldung. Gibt zurück: True (angekommen), False (Fehler), None (Anmeldung ist abgelaufen)."""
+    try:
+        req = urllib.request.Request(abo["endpoint"], data=b"", method="POST", headers={
+            "Authorization": vapid_kopf(abo["endpoint"], abo["origin"]), "TTL": "3600", "Urgency": urgency, "Content-Length": "0"})
+        with urllib.request.urlopen(req, timeout=15):
+            return True
+    except urllib.error.HTTPError as e:
+        return None if e.code in (404, 410) else False
+    except Exception:
+        return False
+
+
+TEST_ZULETZT = {}
+TEXTE_TEST = {"de": "Testnachricht: So melden sich Störungen.", "en": "Test message: this is how faults will appear."}
+MELDUNGEN = []  # zuletzt gemeldet: [{"id","t","titel","text","fuer"}], der Service Worker holt sie nach dem Signal
+
+
+def melde(titel, text, nur=None):
+    """Eine Meldung merken (meldungen.json) und alle Anmeldungen anstoßen; `nur` = nur diese Anmeldung (Testnachricht)."""
+    eintrag = {"id": secrets.token_hex(6), "t": int(time.time()), "titel": titel, "text": text}
+    if nur: eintrag["fuer"] = push_id(nur["endpoint"])
+    MELDUNGEN.append(eintrag); del MELDUNGEN[:-20]
+    write("meldungen.json", MELDUNGEN)
+    for abo in [nur] if nur else lies_push():
+        if push_senden(abo) is None: push_abmelden(abo["endpoint"])  # Browser hat die Anmeldung zurückgezogen
 
 
 def loop(fn, interval, name):
@@ -802,7 +958,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         p = urllib.parse.urlparse(path).path
-        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json", "/rezepte.json"):
+        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json", "/rezepte.json", "/meldungen.json"):
             return f"{DATA}{p}"
         if p == "/verlauf.json":
             return VERLAUF
@@ -819,9 +975,45 @@ class Handler(SimpleHTTPRequestHandler):
         p = urllib.parse.urlparse(self.path).path
         if p == "/icons/index.json":  # Cache und eigene Bilder zusammen (eigene gewinnen)
             return self.json_aus(f"{ICON_DIR}/index.json", f"{SITE}/icons/index.json")
+        if p == "/push/schluessel":
+            return self.antwort(200, {"key": b64u(pub_bytes(vapid_schluessel()[1]))})
         if p == "/namen.json":
             return self.json_aus(f"{CACHE}/namen-{SPRACHE}.json")
         return super().do_GET()
+
+    def antwort(self, code, obj=None):
+        body = json.dumps(obj if obj is not None else {}).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        """Anmeldung für Browser-Benachrichtigungen. Kleine Körper, nur diese vier Wege."""
+        p = urllib.parse.urlparse(self.path).path
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            daten = json.loads(self.rfile.read(n)) if 0 < n <= 4096 else {}
+        except (ValueError, OSError):
+            return self.antwort(400)
+        if not isinstance(daten, dict) or p not in ("/push/anmelden", "/push/abmelden", "/push/test"):
+            return self.antwort(404)
+        ep = daten.get("endpoint")
+        if p == "/push/anmelden":
+            return self.antwort(200 if push_anmelden(daten) else 400)
+        if not push_erlaubt(ep):
+            return self.antwort(400)
+        if p == "/push/abmelden":
+            push_abmelden(ep)
+            return self.antwort(200)
+        abo = next((x for x in lies_push() if x["endpoint"] == ep), None)  # Test nur an die, die ihn verlangt hat und angemeldet ist
+        jetzt = time.time()
+        if not abo or jetzt - TEST_ZULETZT.get(ep, 0) < 10:
+            return self.antwort(429 if abo else 404)
+        TEST_ZULETZT[ep] = jetzt
+        threading.Thread(target=melde, args=(TEXTE_TEST[SPRACHE if SPRACHE == "de" else "en"], "", abo), daemon=True).start()
+        return self.antwort(200)
 
     def json_aus(self, *pfade):
         index = {}
@@ -854,7 +1046,7 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(build_ziele, ZIELE_INTERVAL, "ziele"), daemon=True).start()
     threading.Thread(target=loop, args=(build_rezepte, ZIELE_INTERVAL, "rezepte"), daemon=True).start()
     if WEBHOOK_URL:
-        print(f"Wächter: Benachrichtigung per {WEBHOOK_ART} an", "eine eingestellte Adresse", flush=True)
-        threading.Thread(target=loop, args=(build_wache, WACHE_INTERVAL, "wache"), daemon=True).start()
+        print(f"Wächter: Webhook per {WEBHOOK_ART} an eine eingestellte Adresse", flush=True)
+    threading.Thread(target=loop, args=(build_wache, WACHE_INTERVAL, "wache"), daemon=True).start()  # tut nichts, solange weder Webhook noch Browser angemeldet sind
     threading.Thread(target=lambda: (time.sleep(20), loop(build_verlauf, VERLAUF_INTERVAL, "verlauf")), daemon=True).start()  # erst, wenn live.json und lager.json da sind
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

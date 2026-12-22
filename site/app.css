@@ -456,3 +456,9 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
 .plan-unter { margin: 18px 0 0; font: 500 13px Barlow, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--leise); }
 .plan-liste-gedeckt > button { color: var(--leise); }
 .plan-form[hidden], .plan-meilenstein[hidden] { display: none; }
+.fuss { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.fuss #fuss { flex-basis: 100%; }
+.fuss .mehr { margin-top: 0; }
+.push-hinweis { flex-basis: 100%; margin: 2px 0 0; color: var(--warn); line-height: 1.4; }
+.push-hinweis[hidden], .fuss .mehr[hidden] { display: none; }
+.fuss .mehr[aria-pressed="true"] { color: var(--text); }

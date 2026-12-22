@@ -3,6 +3,7 @@ import { zeichneFluss } from './fluss.js';
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
 import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE } from './planer.js';
+import { startePush } from './push.js';
 import { zeichneVerlauf, minilinie, trend } from './verlauf.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -1429,6 +1430,7 @@ try { icons = await lade('icons/index.json'); } catch { icons = {}; }
 try { namen = await lade('namen.json'); } catch { namen = {}; }
 try { setzeSprache((await lade('live.json')).sprache); } catch { /* ohne live.json: Deutsch */ }
 uebersetzeSeite();
+startePush($('#push'), $('#push-test'), $('#push-hinweis'));
 try { spielkarte = await lade('karte/karte.json'); } catch { spielkarte = null; }
 if (spielkarte) {
   $('#spielkarte').hidden = false;

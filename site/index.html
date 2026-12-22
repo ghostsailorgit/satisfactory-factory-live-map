@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Werkplan · Satisfactory</title>
 <link rel="stylesheet" href="app.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
 <main class="werk">
@@ -170,7 +172,10 @@
       </section>
     </div>
 
-    <footer class="fuss"><span id="fuss"></span> <button type="button" class="mehr" id="teilen">Diesen Ausschnitt teilen</button></footer>
+    <footer class="fuss"><span id="fuss"></span> <button type="button" class="mehr" id="teilen">Diesen Ausschnitt teilen</button>
+    <button type="button" class="mehr" id="push" aria-pressed="false">Benachrichtigungen einschalten</button>
+    <button type="button" class="mehr" id="push-test" hidden>Testnachricht senden</button>
+    <p class="push-hinweis" id="push-hinweis" role="status" hidden></p></footer>
   </aside>
 </main>
 <script type="module" src="app.js"></script>
