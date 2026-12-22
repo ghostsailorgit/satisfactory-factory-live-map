@@ -728,21 +728,22 @@ const haeufigste = (liste, schluessel) => {
   for (const x of liste) { const k = schluessel(x); n.set(k, (n.get(k) || [0, x])); n.get(k)[0]++; }
   return [...n.values()].sort((a, b) => b[0] - a[0])[0]?.[1];
 };
+const IMMER_DA = new Set(['Water']); // Wasser lässt sich überall pumpen, alles andere muss als freie Menge da sein
 /** Hinweis, wenn ein freigeschaltetes Alternativrezept den Engpass mit freier Kapazität schließen würde (dieselbe Bilanz wie der Planer). */
-function alternative(item, fehlt, vorbild, freiK, rohStoffe) {
-  const beste = alternativRezept(rezepte.rezepte, item, fehlt, vorbild?.r, freiK, rohStoffe);
+function alternative(item, fehlt, vorbild, freiK) {
+  const beste = alternativRezept(rezepte.rezepte, item, fehlt, vorbild?.r, freiK, IMMER_DA);
   if (!beste) return null;
   const { r, n } = beste;
-  const roh = r.in.filter(([i]) => rohStoffe.has(i)).map(([i]) => i), fertig = r.in.filter(([i]) => !rohStoffe.has(i));
-  const wovon = fertig.length ? `aus freier Kapazität: ${fertig.map(([i, v]) => `${fmtP(v * n)} ${dtm(i)}`).join(' und ')} pro Minute` : 'nur aus Rohstoffen';
-  return `Alternative: „${dt(r.n.replace(/^Alternate: /, ''))}“ (freigeschaltet) schließt die Lücke mit ${stueckzahl(Math.ceil(n - 1e-6), r.m)}, ${wovon}${roh.length && fertig.length ? ` und ${roh.map(dtm).join(', ')}` : ''}.`;
+  const name = dt(r.n).replace(/^Alternativ: /, '');
+  const braucht = r.in.map(([i, v]) => `${fmtP(v * n)} ${dtm(i)}`).join(' und ');
+  return `Alternative: Das freigeschaltete Rezept „${name}“ schließt die Lücke mit ${stueckzahl(Math.ceil(n - 1e-6), r.m)}. Es braucht ${braucht} pro Minute, das ist frei.`;
 }
 function engpaesse() {
   const { angebot, bedarf, hersteller, quellen: foerderer, fuerStrom } = bilanz(geo.machines, geo.extractors, kraftwerksGruppen());
   const frei = {};
   geo.nodes.forEach((n) => { if (!n.e) (frei[n.t] ||= []).push(n); });
   const hub = geo.hub || { x: 0, y: 0 };
-  const freiK = freiKapazitaet({ angebot, bedarf }), rohStoffe = new Set([...ROHSTOFFE, ...geo.extractors.map((e) => e.r)]);
+  const freiK = freiKapazitaet({ angebot, bedarf });
   const zeilen = [];
   for (const [item, b] of Object.entries(bedarf)) {
     const fehlt = b - (angebot[item] || 0);
@@ -761,7 +762,7 @@ function engpaesse() {
       const f = (frei[item] || []).map((n) => ({ ...n, ab: Math.hypot(n.x - hub.x, n.y - hub.y) })).sort((a, b) => a.ab - b.ab);
       z.frei = f;
     } else z.vonHand = true; // nirgends hergestellt: Blätter, Holz … kommen von Hand oder aus dem Lager
-    if (rezepte && !z.vonHand && !z.roh) z.alt = alternative(item, fehlt, vorbild, freiK, rohStoffe);
+    if (rezepte && !z.vonHand && !z.roh) z.alt = alternative(item, fehlt, vorbild, freiK);
     zeilen.push(z);
   }
   // Herstellbares zuerst, nach Anteil, der fehlt; was nur von Hand kommt, ans Ende
@@ -1329,6 +1330,7 @@ async function ladeRezepte() {
     rezepte = await lade('rezepte.json');
     planNamen = [...new Set(rezepte.rezepte.flatMap((r) => r.out.map(([n]) => n)))];
     fuellePlanVorschlaege(); uebernehmePlan(); zeichnePlaner();
+    if (geo) { if (live) engpaesse(); zeichneZiele(); } // Hinweise und Knöpfe, die erst mit den Rezepten möglich sind
   } catch { /* Datei kommt nach dem ersten Abruf */ }
 }
 
