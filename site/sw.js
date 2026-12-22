@@ -20,7 +20,7 @@ self.addEventListener('push', (ev) => ev.waitUntil((async () => {
     if (!liste.length) await self.registration.showNotification('Werkplan', { body: '…', tag: 'werkplan' });
     return;
   }
-  for (const m of neu) await self.registration.showNotification(m.titel, { body: m.text, tag: m.id, icon: 'icon.svg', badge: 'icon.svg' });
+  for (const m of neu) await self.registration.showNotification(m.titel, { body: m.text, tag: m.id, icon: 'icon-192.png' });
   await c.put('gesehen', new Response(JSON.stringify([...ids, ...neu.map((m) => m.id)].slice(-40))));
 })()));
 
