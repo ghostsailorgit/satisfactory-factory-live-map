@@ -1,5 +1,6 @@
 // Verlauf der letzten Stunden: kleine Liniendiagramme ohne Bibliothek.
 // Lücken (Pause, Sammler aus) bleiben Lücken, statt sie mit einer geraden Linie zu überbrücken.
+import { zahlenLocale } from './sprache.js';
 const NS = 'http://www.w3.org/2000/svg';
 function el(name, attrs, parent) {
   const e = document.createElementNS(NS, name);
@@ -7,7 +8,7 @@ function el(name, attrs, parent) {
   if (parent) parent.appendChild(e);
   return e;
 }
-const uhr = (t) => new Date(t * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const uhr = (t) => new Date(t * 1000).toLocaleTimeString(zahlenLocale(), { hour: '2-digit', minute: '2-digit' });
 
 // Linienzug mit Unterbrechung, wo zwei Punkte weiter als `luecke` Sekunden auseinanderliegen
 function pfad(werte, x, y, luecke, stufe) {

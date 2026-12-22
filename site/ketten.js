@@ -1,6 +1,7 @@
 // Produktionsketten pro Endprodukt: Karten je Stufe, Linien mit der Menge pro Minute.
 // Breit (Desktop) von links nach rechts mit Linien, schmal (Handy) als Liste von oben nach unten ohne Linien.
 const NS = 'http://www.w3.org/2000/svg';
+import { t as tr, aufzaehlung } from './sprache.js';
 export const SENKEN = ['Kraftwerke', 'Lager und Überschuss'];
 // Flüssigkeiten und Gase zählt das Spiel in m³
 const FLUESSIG = new Set(['Water', 'Crude Oil', 'Heavy Oil Residue', 'Fuel', 'Turbofuel', 'Liquid Biofuel', 'Alumina Solution',
@@ -77,7 +78,7 @@ export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
       const p = produkte[n] || { prod: 0 }, fehlt = h.mangel(n), roh = !eigene.some(([, b]) => b === n);
       const k = el('button', `kette-karte${roh ? ' roh' : ''}${fehlt ? ' mangel' : ''}${n === ziel ? ' ziel' : ''}`, stufeEl);
       k.type = 'button';
-      k.title = `${h.dtm(n)} im Lageplan zeigen`;
+      k.title = tr('{0} im Lageplan zeigen', h.dtm(n));
       const kopf = el('span', 'kk-name', k);
       const u = h.iconUrl(n);
       if (u) { const i = el('img', '', kopf); i.src = u; i.alt = ''; i.loading = 'lazy'; }
@@ -86,16 +87,16 @@ export function zeichneKette(ziel, kette, produkte, mitWasser, behaelter, h) {
       el('small', '', z, ` ${einheit(n) ? `${einheit(n)} ` : ''}/ min`);
       const m = h.maschinenText(n);
       if (m) el('span', 'kk-zeile', k, m);
-      if (fehlt) el('span', 'kk-zeile fehlt', k, `${menge(n, fehlt)} / min fehlen`);
+      if (fehlt) el('span', 'kk-zeile fehlt', k, tr('{0} / min fehlen', menge(n, fehlt)));
       if (n === ziel) {
         const lager = kette.find(([a, b]) => a === n && b === 'Lager und Überschuss')?.[2] || 0;
-        if (lager > 0.05) el('span', 'kk-zeile lager', k, `${menge(n, lager)} / min ins Lager`);
+        if (lager > 0.05) el('span', 'kk-zeile lager', k, tr('{0} / min ins Lager', menge(n, lager)));
       }
       if (schmal) { // ohne Linien: Zufuhr als Satz
         const rein = eigene.filter(([, b]) => b === n);
         if (rein.length) {
           const teile = rein.map(([a, , v]) => `${menge(a, v)} ${h.dtm(a)}`);
-          el('span', 'kk-zeile kk-rein', k, `Bekommt ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]} pro Minute.`);
+          el('span', 'kk-zeile kk-rein', k, tr('Bekommt {0} pro Minute.', aufzaehlung(teile)));
         }
       }
       k.addEventListener('click', () => h.aufKarte(n));

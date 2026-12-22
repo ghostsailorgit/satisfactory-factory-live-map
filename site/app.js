@@ -1,14 +1,14 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneFluss } from './fluss.js';
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
-import { mehrzahl } from './sprache.js';
+import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
 import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE } from './planer.js';
 import { zeichneVerlauf, minilinie, trend } from './verlauf.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const $ = (s) => document.querySelector(s);
 const svg = $('#karte');
-const fmt = (n, d = 0) => (n == null || Number.isNaN(n) ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d }));
+const fmt = (n, d = 0) => (n == null || Number.isNaN(n) ? '–' : n.toLocaleString(zahlenLocale(), { maximumFractionDigits: d, minimumFractionDigits: d }));
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const key = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
 
@@ -37,7 +37,7 @@ let geo = null, live = null, vb = null, markiert = [], zuege = [], spieler = [],
 let namen = {};
 const dt = (n) => namen[n] || n;
 // Mehrzahl für Listen mit Mengen und für Zählungen („Schrauben 2.000“, „3 Konstruktoren stehen“) – nur auf Deutsch
-const deutsch = () => (live?.sprache ?? 'de') === 'de';
+const deutsch = () => !englisch() && (live?.sprache ?? 'de') === 'de';
 // Mehrzahl nur für Namen, die das Wiki auf Deutsch kennt – englisch gebliebene („SAM Fluctuator“) bleiben unverändert
 const dtm = (n) => (deutsch() && namen[n] ? mehrzahl(namen[n]) : dt(n));
 const stueckzahl = (n, name) => (deutsch() ? `${fmt(n)} ${n === 1 ? dt(name) : dtm(name)}` : `${fmt(n)} × ${dt(name)}`);
@@ -50,7 +50,7 @@ function el(name, attrs = {}, parent) {
   return n;
 }
 
-const REINHEIT = { Pure: 'rein', Normal: 'normal', Impure: 'unrein' };
+const REINHEIT = { get Pure() { return tr('rein'); }, get Normal() { return tr('normal'); }, get Impure() { return tr('unrein'); } };
 
 /* ---------------------------------------------------------------- Karte zeichnen */
 /* ---------------------------------------------------------------- Spielkarte als Untergrund (aus der eigenen Installation) */
@@ -104,7 +104,7 @@ function zeichne() {
   geo.nodes.forEach((n, i) => {
     const r = n.p === 'Pure' ? 9 : n.p === 'Normal' ? 7 : 5;
     const p = el('path', { d: `M${n.x} ${n.y - r}L${n.x + r} ${n.y}L${n.x} ${n.y + r}L${n.x - r} ${n.y}Z`, class: `vorkommen${n.e ? ' genutzt' : ''}${markierteVorkommen.includes(i) ? ' markiert' : ''}` }, schichten.rohstoffe);
-    p.dataset.tipp = `${dt(n.t)}|${REINHEIT[n.p] || n.p}${n.e ? ', wird abgebaut' : ', frei'}`;
+    p.dataset.tipp = `${dt(n.t)}|${REINHEIT[n.p] || n.p}${n.e ? tr(', wird abgebaut') : tr(', frei')}`;
   });
 
   schichten.strom = el('g', { class: 'strom' }, svg);
@@ -112,7 +112,7 @@ function zeichne() {
   // Masten erst beim Hineinzoomen; sonst laufen Leitungen scheinbar ins Leere, besonders bei Masten dicht nebeneinander
   (geo.masten || []).forEach(([x, y, n, an, max]) => {
     const c = el('circle', { cx: x, cy: y, r: 0.6, class: 'mast' }, schichten.strom);
-    c.dataset.tipp = `${dt(n)}|${an} von ${max} Anschlüssen belegt`;
+    c.dataset.tipp = `${dt(n)}|${tr('{0} von {1} Anschlüssen belegt', an, max)}`;
   });
 
   schichten.baender = el('g', { class: 'baender' }, svg);
@@ -149,7 +149,7 @@ function zeichne() {
   }
   for (const e of geo.extractors) {
     const p = el('path', { d: `M${e.x} ${e.y - 6}L${e.x + 5.5} ${e.y + 4}L${e.x - 5.5} ${e.y + 4}Z`, class: 'foerderer' }, schichten.maschinen);
-    p.dataset.tipp = `${dt(e.n)}|${dt(e.r)}, bis ${fmt(e.max)} pro Minute`;
+    p.dataset.tipp = `${dt(e.n)}|${tr('{0}, bis {1} pro Minute', dt(e.r), fmt(e.max))}`;
     p.dataset.ico = e.r;
   }
   // Icons über allem: Maschinen zeigen ihr Produkt, Kraftwerke sich selbst, Förderer ihren Rohstoff
@@ -257,9 +257,9 @@ async function teile() {
       document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove();
     }
     if (!ok) throw new Error('kopieren');
-    knopf.textContent = 'Link kopiert';
-  } catch { knopf.textContent = 'Kopieren ging nicht – Adresse oben übernehmen'; }
-  setTimeout(() => { knopf.textContent = 'Diesen Ausschnitt teilen'; }, 2500);
+    knopf.textContent = tr('Link kopiert');
+  } catch { knopf.textContent = tr('Kopieren ging nicht – Adresse oben übernehmen'); }
+  setTimeout(() => { knopf.textContent = tr('Diesen Ausschnitt teilen'); }, 2500);
 }
 $('#teilen').addEventListener('click', teile);
 
@@ -344,6 +344,7 @@ let ansicht = 'karte';
 // Ketten pro Endprodukt; „Alles“ zeigt das große Flussdiagramm. Wasser nur auf Wunsch, es würde sonst alles überragen.
 let gewaehlteKette = null, mitWasser = false;
 try { mitWasser = localStorage.getItem('werkplan-wasser') === '1'; } catch { /* privat surfen */ }
+const SENKEN_NAMEN = ['Kraftwerke', 'Lager und Überschuss']; // Schlüssel der Senken aus dem Sammler, angezeigt übersetzt
 const kettenMangel = (n) => { const p = live?.products?.[n]; return p && p.cons - p.prod > 1 ? p.cons - p.prod : 0; };
 function maschinenText(name) {
   const m = geo?.machines.filter((x) => x.r && x.out[0] === name) || [];
@@ -365,7 +366,7 @@ function fluss() {
     const i = icon && iconImg(icon);
     if (i) b.appendChild(i);
     b.append(text);
-    if (fehlt) { const p = document.createElement('span'); p.className = 'punkt'; p.title = 'In dieser Kette fehlt etwas'; b.appendChild(p); b.setAttribute('aria-label', `${text}, in dieser Kette fehlt etwas`); }
+    if (fehlt) { const p = document.createElement('span'); p.className = 'punkt'; p.title = tr('In dieser Kette fehlt etwas'); b.appendChild(p); b.setAttribute('aria-label', `${text}, ${tr('in dieser Kette fehlt etwas')}`); }
     b.addEventListener('click', () => { gewaehlteKette = wert; fluss(); merkeAdresse(); });
     wahl.appendChild(b);
   };
@@ -374,7 +375,7 @@ function fluss() {
     for (let neu = true; neu;) { neu = false; for (const [a, b] of e.links) if (sub.has(b) && !sub.has(a)) { sub.add(a); neu = true; } }
     knopf(e.n, dtm(e.n), e.n, [...sub].some(kettenMangel));
   }
-  knopf('alles', 'Alles');
+  knopf('alles', tr('Alles'));
   // Inhalt
   const alles = gewaehlteKette === 'alles';
   // Der Schalter erscheint nur, wo Wasser im Bild etwas ändert: in „Alles“ oder bei Ketten, die Wasser brauchen
@@ -384,7 +385,7 @@ function fluss() {
   $('#fluss').toggleAttribute('hidden', !alles); $('#ketten').hidden = alles; // SVG kennt .hidden nicht, nur das Attribut
   const ohneWasser = mitWasser ? kette : kette.filter(([a]) => a !== 'Water');
   if (alles) {
-    zeichneFluss($('#fluss'), ohneWasser, live.products, iconUrl, dtm, Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 150); // am Handy breiter als der Schirm: seitlich wischen
+    zeichneFluss($('#fluss'), ohneWasser, live.products, iconUrl, (n) => (SENKEN_NAMEN.includes(n) ? tr(n) : dtm(n)), Math.max($('#fluss-rahmen').clientWidth, 820), $('#fluss-rahmen').clientHeight - 150); // am Handy breiter als der Schirm: seitlich wischen
   } else {
     zeichneKette(gewaehlteKette, kette, live.products, mitWasser, $('#ketten'), {
       dt, dtm, fmt, iconUrl, maschinenText, mangel: kettenMangel,
@@ -396,10 +397,10 @@ function fluss() {
   const satz = $('#ketten-strom');
   satz.replaceChildren();
   if (strom.length && !alles) {
-    const teile = strom.map(([a, , v]) => (a === 'Water' ? `${fmt(v)} m³ Kühlwasser` : `${fmt(v, v < 10 ? 1 : 0)} ${dtm(a)}`));
-    satz.append(`Für Strom gehen außerdem ${teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0]} pro Minute in die Kraftwerke. `);
+    const teile = strom.map(([a, , v]) => (a === 'Water' ? tr('{0} m³ Kühlwasser', fmt(v)) : `${fmt(v, v < 10 ? 1 : 0)} ${dtm(a)}`));
+    satz.append(tr('Für Strom gehen außerdem {0} pro Minute in die Kraftwerke. ', aufzaehlung(teile)));
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'wort'; b.textContent = 'Kraftwerke ansehen';
+    b.type = 'button'; b.className = 'wort'; b.textContent = tr('Kraftwerke ansehen');
     b.addEventListener('click', () => zeigeReiter('anlagen', true));
     satz.appendChild(b);
   }
@@ -420,7 +421,7 @@ document.querySelectorAll('[data-ansicht]').forEach((b) => b.addEventListener('c
 }));
 
 /* ---------------------------------------------------------------- Tooltip */
-const ZUSTAND = { voll: 'läuft voll', teil: 'läuft gedrosselt', steht: 'steht', frei: 'ohne Rezept oder ohne Daten' };
+const zustandText = (z) => ({ voll: tr('läuft voll'), teil: tr('läuft gedrosselt'), steht: tr('steht'), frei: tr('ohne Rezept oder ohne Daten') })[z];
 function tippZeigen(e) {
   const t = e.target, tipp = $('#tipp');
   let titel, text;
@@ -428,17 +429,17 @@ function tippZeigen(e) {
     const m = geo.machines[+t.dataset.i];
     const pc = live?.eff[key(m.x, m.y)];
     titel = m.r ? `${dt(m.n)}: ${dt(m.r)}` : dt(m.n);
-    text = `${ZUSTAND[zustandVon(m)]}${pc != null && m.r ? ` (${fmt(pc)} %)` : ''}` +
-      (m.out.length ? `<br>${m.out.map((o) => `${esc(dtm(o))}: bis ${fmt(m.max[o], 1)}/min`).join('<br>')}` : '') +
-      (m.in.length ? `<br><span>aus ${m.in.map((x) => esc(dtm(x))).join(', ')}</span>` : '');
+    text = `${zustandText(zustandVon(m))}${pc != null && m.r ? ` (${fmt(pc)} %)` : ''}` +
+      (m.out.length ? `<br>${m.out.map((o) => `${esc(dtm(o))}: ${tr('bis {0}/min', fmt(m.max[o], 1))}`).join('<br>')}` : '') +
+      (m.in.length ? `<br><span>${tr('aus {0}', m.in.map((x) => esc(dtm(x))).join(', '))}</span>` : '');
   } else if (t.dataset?.k != null) {
     const k = lager.kisten[+t.dataset.k];
     titel = dt(k.n);
     const zeigen = k.inv.length > 12 ? 10 : k.inv.length; // lange Listen kürzen, sonst passt der Kasten am Handy nicht auf den Schirm
-    text = `${k.belegt} von ${k.slots} Plätzen belegt` + k.inv.slice(0, zeigen).map(([n, a]) => {
+    text = tr('{0} von {1} Plätzen belegt', k.belegt, k.slots) + k.inv.slice(0, zeigen).map(([n, a]) => {
       const u = iconUrl(n);
       return `<br>${u ? `<img class="ico" src="${esc(u)}" alt="">` : ''}${esc(dtm(n))}: ${fmt(a)}`;
-    }).join('') + (zeigen < k.inv.length ? `<br><span>und ${k.inv.length - zeigen} weitere</span>` : '');
+    }).join('') + (zeigen < k.inv.length ? `<br><span>${tr('und {0} weitere', k.inv.length - zeigen)}</span>` : '');
   } else if (t.closest?.('[data-tipp]')) {
     [titel, text] = t.closest('[data-tipp]').dataset.tipp.split('|');
     text = esc(text);
@@ -490,23 +491,23 @@ function kuerze(liste, knopf, wer, n, wort) {
   const alle = [...liste.children];
   alle.forEach((li, i) => { li.hidden = !offen[wer] && i >= n; });
   knopf.hidden = alle.length <= n;
-  knopf.textContent = offen[wer] ? 'weniger zeigen' : `${alle.length - n} ${wort[alle.length - n === 1 ? 0 : 1]}`;
+  knopf.textContent = offen[wer] ? tr('weniger zeigen') : `${alle.length - n} ${tr(wort[alle.length - n === 1 ? 0 : 1])}`;
   knopf.onclick = () => { offen[wer] = !offen[wer]; kuerze(liste, knopf, wer, n, wort); };
 }
 
 function dauer(s) { const h = Math.floor(s / 3600); return `${h}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} h`; }
-function uhr(t) { return new Date(t * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }
+function uhr(t) { return new Date(t * 1000).toLocaleTimeString(zahlenLocale(), { hour: '2-digit', minute: '2-digit' }); }
 
 function tafel() {
   $('#welt').textContent = live.session || 'Satisfactory';
   // Ein Satz statt Punkt-Kette: Zustand fett, dann Stufe, Spielzeit, Spieler
-  const zustand = !live.running ? 'Server aus' : live.paused ? 'Pausiert' : 'Läuft';
+  const zustand = !live.running ? tr('Server aus') : live.paused ? tr('Pausiert') : tr('Läuft');
   const teile = [];
-  if (live.tier != null) teile.push(`Stufe ${fmt(live.tier)}`);
-  if (live.playtime) teile.push(`${dauer(live.playtime)} gespielt`);
-  teile.push(live.players ? `${live.players} Spieler online` : 'niemand online');
+  if (live.tier != null) teile.push(tr('Stufe {0}', fmt(live.tier)));
+  if (live.playtime) teile.push(tr('{0} gespielt', dauer(live.playtime)));
+  teile.push(live.players ? tr('{0} Spieler online', live.players) : tr('niemand online'));
   $('#zustand').innerHTML = `<b${live.running && !live.paused ? ' class="laeuft"' : ''}>${zustand}.</b> ${esc(teile.join(', '))}.` +
-    (live.paused || !live.players ? '<br>Die Zahlen zeigen den Stand vor der Pause.' : '');
+    (live.paused || !live.players ? `<br>${tr('Die Zahlen zeigen den Stand vor der Pause.')}` : '');
 
   // Strom über alle Netze
   const c = Object.values(live.circuits);
@@ -521,10 +522,10 @@ function tafel() {
   const h = $('#strom-hinweis');
   if (spitze > kap) {
     h.className = 'hinweis warn';
-    h.textContent = `Laufen alle Maschinen voll, brauchen sie ${fmt(spitze)} MW – ${fmt(spitze - kap)} MW mehr, als die Kraftwerke liefern. Der Strich markiert die Kraftwerksleistung.`;
+    h.textContent = tr('Laufen alle Maschinen voll, brauchen sie {0} MW – {1} MW mehr, als die Kraftwerke liefern. Der Strich markiert die Kraftwerksleistung.', fmt(spitze), fmt(spitze - kap));
   } else {
     h.className = 'hinweis';
-    h.textContent = `Auch bei voller Last (${fmt(spitze)} MW) reicht die Kraftwerksleistung.`;
+    h.textContent = tr('Auch bei voller Last ({0} MW) reicht die Kraftwerksleistung.', fmt(spitze));
   }
 
   // Maschinen
@@ -547,8 +548,8 @@ function tafel() {
     b.firstChild.textContent = dt(rezept);
     const ico = iconImg(geo.machines[idx[0]].out[0] || typ);
     if (ico) b.firstChild.prepend(ico);
-    b.lastChild.textContent = `${stueckzahl(idx.length, typ)} ${idx.length === 1 ? 'steht' : 'stehen'}`;
-    b.title = 'Im Plan zeigen';
+    b.lastChild.textContent = `${stueckzahl(idx.length, typ)} ${tr(idx.length === 1 ? 'steht' : 'stehen')}`;
+    b.title = tr('Im Plan zeigen');
     b.addEventListener('click', () => markiere(idx));
     li.appendChild(b); liste.appendChild(li);
   });
@@ -564,11 +565,11 @@ function tafel() {
     const netto = (p.prod || 0) - (p.cons || 0);
     li.innerHTML = `<span class="name"></span><b>${fmt(p.prod, p.prod < 10 ? 1 : 0)}</b>
       <span class="bar"><span style="width:${Math.min(100, ((p.prod || 0) / Math.max(p.cap || 0, 1)) * 100)}%"></span></span>
-      <span class="unter"><span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? `${fmt(-netto, 0)} zu wenig` : netto > 1 ? `${fmt(netto, 0)} übrig` : 'wird ganz verbraucht'}</span><span>bis ${fmt(p.cap, 0)} möglich</span></span>`;
+      <span class="unter"><span class="netto${netto < -1 ? ' mangel' : ''}">${netto < -1 ? tr('{0} zu wenig', fmt(-netto, 0)) : netto > 1 ? tr('{0} übrig', fmt(netto, 0)) : tr('wird ganz verbraucht')}</span><span>${tr('bis {0} möglich', fmt(p.cap, 0))}</span></span>`;
     li.querySelector('.name').textContent = dtm(name);
     li.dataset.name = name;
     li.tabIndex = 0; li.classList.add('klickbar');
-    li.title = `${dtm(name)}: Hersteller, Lager und Vorkommen im Plan zeigen`;
+    li.title = tr('{0}: Hersteller, Lager und Vorkommen im Plan zeigen', dtm(name));
     const zeig = () => { $('#suche').value = dtm(name); suche(true); };
     li.addEventListener('click', zeig);
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter') zeig(); });
@@ -579,7 +580,7 @@ function tafel() {
   kuerze(ol, $('#prod-mehr'), 'prod', 8, ['weiteres Produkt', 'weitere Produkte']);
   zeichneVerlaeufe();
   engpaesse();
-  $('#fuss').textContent = `Karte von ${uhr(geo.stand)}, Zahlen von ${uhr(live.stand)}.`;
+  $('#fuss').textContent = tr('Karte von {0}, Zahlen von {1}.', uhr(geo.stand), uhr(live.stand));
   faerbe();
 }
 
@@ -601,7 +602,7 @@ function zeichneZuege() {
     g.style.transform = `translate(${z.x}px, ${z.y}px) rotate(${z.rot}deg)`;
     g.querySelector('text').textContent = z.n;
     g.querySelector('text').style.transform = `rotate(${-z.rot}deg)`;
-    g.dataset.tipp = `${z.n}|${z.entgleist ? 'entgleist! ' : ''}${fmt(z.v)} km/h${z.ziel ? `, nach ${z.ziel}` : ''}${z.lastMax ? `, Ladung ${fmt(z.last / 1000)} von ${fmt(z.lastMax / 1000)} t` : ''}`;
+    g.dataset.tipp = `${z.n}|${z.entgleist ? tr('entgleist! ') : ''}${fmt(z.v)} km/h${z.ziel ? tr(', nach {0}', z.ziel) : ''}${z.lastMax ? tr(', Ladung {0} von {1} t', fmt(z.last / 1000), fmt(z.lastMax / 1000)) : ''}`;
   }
   for (const g of da.values()) g.remove();
   if (folgeZug) { const z = zuege.find((x) => x.id === folgeZug); if (z && vb) setze({ ...vb, x: z.x - vb.w / 2, y: z.y - vb.h / 2 }); }
@@ -613,8 +614,8 @@ function zeichneZuege() {
     const li = document.createElement('li'), b = document.createElement('button');
     b.type = 'button'; b.innerHTML = '<span></span><small></small>';
     b.firstChild.textContent = z.n;
-    b.lastChild.textContent = `${z.entgleist ? 'entgleist, ' : ''}${fmt(z.v)} km/h${z.ziel ? ` nach ${z.ziel}` : ''}${folgeZug === z.id ? ', wird verfolgt' : ''}`;
-    b.title = folgeZug === z.id ? 'Nicht mehr verfolgen' : 'Mit der Karte verfolgen';
+    b.lastChild.textContent = `${z.entgleist ? tr('entgleist, ') : ''}${fmt(z.v)} km/h${z.ziel ? ` ${tr('nach {0}', z.ziel)}` : ''}${folgeZug === z.id ? tr(', wird verfolgt') : ''}`;
+    b.title = folgeZug === z.id ? tr('Nicht mehr verfolgen') : tr('Mit der Karte verfolgen');
     b.addEventListener('click', () => {
       folgeZug = folgeZug === z.id ? null : z.id;
       if (folgeZug && $('.plan').classList.contains('zeigt-fluss')) $('[data-ansicht=karte]').click();
@@ -675,7 +676,7 @@ function treffer(name) {
   const foerderer = geo.extractors.filter((e) => e.n === name || e.r === name);
   return { maschinen, kisten, vorkommen, kraftwerke, foerderer, anlagen: [...kraftwerke, ...foerderer], verbraucher: verbraucher && maschinen.length > 0 };
 }
-const anzahl = (n, eins, viele) => `${fmt(n)} ${n === 1 ? eins : viele}`;
+const anzahl = (n, eins, viele) => `${fmt(n)} ${englisch() ? tr(n === 1 ? eins : viele).toLowerCase() : tr(n === 1 ? eins : viele)}`;
 let gesucht = null; // zuletzt abgeschickte Suche: „change“ beim Verlassen des Felds sucht sie nicht noch einmal
 function suche(zoomen, markieren = zoomen) {
   const q = $('#suche').value.trim().toLowerCase(), aus = $('#such-ergebnis');
@@ -690,7 +691,7 @@ function suche(zoomen, markieren = zoomen) {
   for (const n of gefunden) { const x = treffer(n); for (const k in t) t[k].push(...x[k]); if (!x.verbraucher) nurVerbraucher = false; }
   for (const k in t) t[k] = [...new Set(t[k])];
   const teile = [];
-  if (t.maschinen.length) teile.push(anzahl(t.maschinen.length, 'Maschine', 'Maschinen') + (nurVerbraucher ? (t.maschinen.length === 1 ? ' verbraucht es, keine stellt es her' : ' verbrauchen es, keine stellt es her') : ''));
+  if (t.maschinen.length) teile.push(anzahl(t.maschinen.length, 'Maschine', 'Maschinen') + (nurVerbraucher ? tr(t.maschinen.length === 1 ? ' verbraucht es, keine stellt es her' : ' verbrauchen es, keine stellt es her') : ''));
   if (t.kraftwerke.length) teile.push(anzahl(t.kraftwerke.length, 'Kraftwerk', 'Kraftwerke'));
   if (t.foerderer.length) teile.push(anzahl(t.foerderer.length, 'Förderanlage', 'Förderanlagen'));
   if (t.kisten.length) teile.push(anzahl(t.kisten.length, 'Behälter', 'Behälter'));
@@ -699,8 +700,8 @@ function suche(zoomen, markieren = zoomen) {
   zeigeVerteilung(gefunden.length === 1 ? gefunden[0] : null);
   $('#vt-auf').hidden = $('#verteilung').hidden;
   klappVerteilung(handy());
-  $('#such-zeile').textContent = !gefunden.length ? 'Nichts gefunden'
-    : `${gefunden.length > 3 ? `${gefunden.slice(0, 3).map(dtm).join(', ')} und ${gefunden.length - 3} weitere` : gefunden.map(dtm).join(', ')}: ${teile.join(', ') || 'nichts im Plan'}`;
+  $('#such-zeile').textContent = !gefunden.length ? tr('Nichts gefunden')
+    : `${gefunden.length > 3 ? tr('{0} und {1} weitere', gefunden.slice(0, 3).map(dtm).join(', '), gefunden.length - 3) : gefunden.map(dtm).join(', ')}: ${teile.join(', ') || tr('nichts im Plan')}`;
   if (markieren) markiereAlles(t, zoomen);
 }
 // Am Handy verdeckt die Verteilung sonst die halbe Karte: dort erst auf Wunsch aufklappen
@@ -713,7 +714,7 @@ $('#vt-auf').addEventListener('click', () => klappVerteilung($('#vt-auf').getAtt
 function leereSuche() { $('#suche').value = ''; $('#such-ergebnis').hidden = true; zeigeVerteilung(null); merkeAdresse(); }
 function fuelleVorschlaege() {
   const dl = $('#such-vorschlaege');
-  dl.replaceChildren(...alleNamen().map(dt).sort((a, b) => a.localeCompare(b, 'de')).map((n) => Object.assign(document.createElement('option'), { value: n })));
+  dl.replaceChildren(...alleNamen().map(dt).sort((a, b) => a.localeCompare(b, englisch() ? 'en' : 'de')).map((n) => Object.assign(document.createElement('option'), { value: n })));
 }
 $('#suche').addEventListener('input', () => suche(false));
 $('#suche').addEventListener('change', () => { if ($('#suche').value !== gesucht) suche(true); merkeAdresse(); });
@@ -734,9 +735,9 @@ function alternative(item, fehlt, vorbild, freiK) {
   const beste = alternativRezept(rezepte.rezepte, item, fehlt, vorbild?.r, freiK, IMMER_DA);
   if (!beste) return null;
   const { r, n } = beste;
-  const name = dt(r.n).replace(/^Alternativ: /, '');
-  const braucht = r.in.map(([i, v]) => `${fmtP(v * n)} ${dtm(i)}`).join(' und ');
-  return `Alternative: Das freigeschaltete Rezept „${name}“ schließt die Lücke mit ${stueckzahl(Math.ceil(n - 1e-6), r.m)}. Es braucht ${braucht} pro Minute, das ist frei.`;
+  const name = dt(r.n).replace(/^(Alternativ|Alternate): /, '');
+  const braucht = aufzaehlung(r.in.map(([i, v]) => `${fmtP(v * n)} ${dtm(i)}`));
+  return tr('Alternative: Das freigeschaltete Rezept „{0}“ schließt die Lücke mit {1}. Es braucht {2} pro Minute, das ist frei.', name, stueckzahl(Math.ceil(n - 1e-6), r.m), braucht);
 }
 function engpaesse() {
   const { angebot, bedarf, hersteller, quellen: foerderer, fuerStrom } = bilanz(geo.machines, geo.extractors, kraftwerksGruppen());
@@ -776,16 +777,16 @@ function engpaesse() {
     b.firstChild.textContent = dtm(z.item);
     const ico = iconImg(z.item);
     if (ico) b.firstChild.prepend(ico);
-    b.lastChild.textContent = z.vonHand ? 'nicht hergestellt' : z.mehr ? `+${stueckzahl(z.mehr, z.typ)}` : 'neues Vorkommen';
-    b.title = `${dtm(z.item)} im Plan zeigen`;
+    b.lastChild.textContent = z.vonHand ? tr('nicht hergestellt') : z.mehr ? `+${stueckzahl(z.mehr, z.typ)}` : tr('neues Vorkommen');
+    b.title = tr('{0} im Plan zeigen', dtm(z.item));
     b.addEventListener('click', () => { $('#suche').value = dtm(z.item); suche(true); });
     const p = document.createElement('p');
     p.className = 'engpass-detail';
-    let text = `${fmt(z.b)} / min gebraucht${z.strom ? ` (${z.strom >= z.b - 0.5 ? 'alles für Kraftwerke' : `${fmt(z.strom)} davon für Kraftwerke`})` : ''}, ${fmt(z.a)} möglich.`;
-    if (z.dafuer?.length) text += ` Die zusätzlichen Maschinen brauchen ${z.dafuer.map(([i, v]) => `${fmt(v)} ${dtm(i)}`).join(' und ')} pro Minute.`;
-    else if (z.typ && z.je) text += ` Je ${dt(z.typ)} ${fmt(z.je)} / min.`;
-    if (z.roh) text += z.frei?.length ? ` Frei: ${z.frei.length} ${z.frei.length === 1 ? 'Vorkommen' : 'Vorkommen'}, das nächste ${REINHEIT[z.frei[0].p] || z.frei[0].p} und ${fmt(z.frei[0].ab)} m vom HUB.` : ' Rund um die Fabrik ist kein Vorkommen mehr frei.';
-    if (z.vonHand) text += ' Kommt von Hand oder aus dem Lager.';
+    let text = tr('{0} / min gebraucht{1}, {2} möglich.', fmt(z.b), z.strom ? ` (${z.strom >= z.b - 0.5 ? tr('alles für Kraftwerke') : tr('{0} davon für Kraftwerke', fmt(z.strom))})` : '', fmt(z.a));
+    if (z.dafuer?.length) text += ` ${tr('Die zusätzlichen Maschinen brauchen {0} pro Minute.', aufzaehlung(z.dafuer.map(([i, v]) => `${fmt(v)} ${dtm(i)}`)))}`;
+    else if (z.typ && z.je) text += ` ${tr('Je {0} {1} / min.', dt(z.typ), fmt(z.je))}`;
+    if (z.roh) text += z.frei?.length ? ` ${tr('Frei: {0} Vorkommen, das nächste {1} und {2} m vom HUB.', z.frei.length, REINHEIT[z.frei[0].p] || z.frei[0].p, fmt(z.frei[0].ab))}` : ` ${tr('Rund um die Fabrik ist kein Vorkommen mehr frei.')}`;
+    if (z.vonHand) text += ` ${tr('Kommt von Hand oder aus dem Lager.')}`;
     p.textContent = text;
     li.append(b, p);
     if (z.alt) {
@@ -833,9 +834,9 @@ function zeigeVerteilung(name) {
     const anzahl = g.idx ? g.idx.length : g.anlagen.length;
     // „für Schrauben (Gussschrauben)“: Produkt in der Mehrzahl, alternatives Rezept in Klammern
     const m = g.idx && geo.machines[g.idx[0]], produkt = m?.out[0] || g.r, alt = /^Alternat/.test(g.r || '') ? dt(g.r).replace(/^[^:]*:\s*/, '') : '';
-    b.firstChild.textContent = stueckzahl(anzahl, g.n) + (mitRezept && produkt && produkt !== name ? ` für ${dtm(produkt)}${alt ? ` (${alt})` : ''}` : '');
+    b.firstChild.textContent = stueckzahl(anzahl, g.n) + (mitRezept && produkt && produkt !== name ? ` ${tr('für {0}', dtm(produkt))}${alt ? ` (${alt})` : ''}` : '');
     b.lastChild.textContent = menge(g.wert);
-    b.title = 'Im Plan zeigen';
+    b.title = tr('Im Plan zeigen');
     b.addEventListener('click', () => markiereAlles(g.idx ? { maschinen: g.idx } : { anlagen: g.anlagen }));
     li.appendChild(b); return li;
   };
@@ -848,17 +849,17 @@ function zeigeVerteilung(name) {
     if (zeigen < gruppen.length) {
       const rest = gruppen.slice(zeigen), li = document.createElement('li');
       li.className = 'vt-rest'; li.innerHTML = '<span></span><b></b>';
-      li.firstChild.textContent = `${rest.length} weitere`; li.lastChild.textContent = menge(rest.reduce((x, g) => x + g.wert, 0));
+      li.firstChild.textContent = tr('{0} weitere', rest.length); li.lastChild.textContent = menge(rest.reduce((x, g) => x + g.wert, 0));
       ul.appendChild(li);
     }
     box.append(h, ul);
   };
-  block('Kommt aus (pro Minute bei Volllast)', v.quellen, false);
-  block(v.quellen.length ? 'Geht an' : 'Wird verbraucht von (pro Minute bei Volllast)', v.nutzer, true);
+  block(tr('Kommt aus (pro Minute bei Volllast)'), v.quellen, false);
+  block(v.quellen.length ? tr('Geht an') : tr('Wird verbraucht von (pro Minute bei Volllast)'), v.nutzer, true);
   if (v.quellen.length && v.nutzer.length) {
     const p = document.createElement('p'), rest = v.angebot - v.bedarf;
     p.className = `vt-saldo${rest < -0.5 ? ' mangel' : ''}`; p.innerHTML = '<span></span><b></b>';
-    p.firstChild.textContent = rest < -0.5 ? 'fehlen' : 'bleiben übrig';
+    p.firstChild.textContent = rest < -0.5 ? tr('fehlen') : tr('bleiben übrig');
     p.lastChild.textContent = menge(Math.abs(rest));
     box.appendChild(p);
   }
@@ -900,8 +901,8 @@ function zuTun() {
     const probleme = [...new Set([...g.leer, ...g.ohneWasser])];
     if (probleme.length) {
       const mw = probleme.reduce((x, k) => x + k.cap, 0);
-      punkte.push({ stufe: 'krit', icon: g.n, titel: `${stueckzahl(probleme.length, g.n)} ohne ${g.ohneWasser.length && !g.leer.length ? 'Wasser' : 'Brennstoff'}`,
-        text: `Zusammen ${fmt(mw)} MW, die gerade fehlen.`, tun: () => markiereAlles({ anlagen: probleme }) });
+      punkte.push({ stufe: 'krit', icon: g.n, titel: tr(g.ohneWasser.length && !g.leer.length ? '{0} ohne Wasser' : '{0} ohne Brennstoff', stueckzahl(probleme.length, g.n)),
+        text: tr('Zusammen {0} MW, die gerade fehlen.', fmt(mw)), tun: () => markiereAlles({ anlagen: probleme }) });
     }
   }
   // (Strom bei Volllast steht direkt darüber im Strom-Block)
@@ -913,33 +914,33 @@ function zuTun() {
     if (bleibt < g.bedarf * 0.98) {
       brennstoffe.add(g.f);
       const vt = vorratsTrend(g);
-      punkte.push({ stufe: 'warn', icon: g.f, titel: `${dt(g.f)} reicht nicht für die ${dtm(g.n)}`,
-        text: `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))} pro Minute. ${vt?.leer ? `Der Vorrat sinkt und ist gegen ${uhr(vt.leer)} aufgebraucht.` : `Der Vorrat in den Kraftwerken hält ${spanne(g.reicht)}.`}`, tun: () => zeigeImPlan(g.f) });
+      punkte.push({ stufe: 'warn', icon: g.f, titel: tr('{0} reicht nicht für die {1}', dt(g.f), dtm(g.n)),
+        text: `${tr('Es fehlen {0} pro Minute.', menge(g.bedarf - Math.max(0, bleibt)))} ${vt?.leer ? tr('Der Vorrat sinkt und ist gegen {0} aufgebraucht.', uhr(vt.leer)) : tr('Der Vorrat in den Kraftwerken hält {0}.', spanne(g.reicht))}`, tun: () => zeigeImPlan(g.f) });
     }
   }
   // 3b. Vorrat in den Kraftwerken sinkt: Uhrzeit, wann er aufgebraucht ist (aus dem Verlauf)
   for (const g of kraftwerksGruppen()) {
     const vt = vorratsTrend(g);
     if (!vt?.leer || brennstoffe.has(g.f) || vt.leer - Date.now() / 1000 > 6 * 3600) continue; // reicht rechnerisch, sinkt aber trotzdem (Band zu langsam, Lieferung unterbrochen)
-    punkte.push({ stufe: 'warn', icon: g.f || g.n, titel: `${dtm(g.n)}: Brennstoff gegen ${uhr(vt.leer)} aufgebraucht`,
-      text: `Der Vorrat in den Kraftwerken sinkt um ${menge(-vt.proMinute)} pro Minute, obwohl genug hergestellt wird. Vermutlich kommt zu wenig an.`, tun: () => zeigeReiter('anlagen') });
+    punkte.push({ stufe: 'warn', icon: g.f || g.n, titel: tr('{0}: Brennstoff gegen {1} aufgebraucht', dtm(g.n), uhr(vt.leer)),
+      text: tr('Der Vorrat in den Kraftwerken sinkt um {0} pro Minute, obwohl genug hergestellt wird. Vermutlich kommt zu wenig an.', menge(-vt.proMinute)), tun: () => zeigeReiter('anlagen') });
   }
   // 4. Die zwei größten Engpässe, die die Fabrik selbst beheben kann
   for (const z of letzteEngpaesse.filter((z) => !z.vonHand && !brennstoffe.has(z.item)).slice(0, 2)) {
-    punkte.push({ stufe: 'warn', icon: z.item, titel: `${dtm(z.item)}: ${menge(z.fehlt)} pro Minute fehlen`,
-      text: z.mehr ? `${stueckzahl(z.mehr, z.typ)} mehr würden reichen.` : 'Dafür braucht es ein neues Vorkommen.', tun: () => zeigeImPlan(z.item) });
+    punkte.push({ stufe: 'warn', icon: z.item, titel: tr('{0}: {1} pro Minute fehlen', dtm(z.item), menge(z.fehlt)),
+      text: z.mehr ? tr('{0} mehr würden reichen.', stueckzahl(z.mehr, z.typ)) : tr('Dafür braucht es ein neues Vorkommen.'), tun: () => zeigeImPlan(z.item) });
   }
   // 5. Stehende Maschinen
   const steht = stehendeGruppen.reduce((x, [, idx]) => x + idx.length, 0);
   if (steht) {
     const [k, idx] = stehendeGruppen[0], [rezept, typ] = k.split('|');
-    punkte.push({ stufe: 'krit', icon: geo.machines[idx[0]].out[0] || typ, titel: `${fmt(steht)} ${steht === 1 ? 'Maschine steht' : 'Maschinen stehen'}`,
-      text: `Am meisten: ${stueckzahl(idx.length, typ)} für ${dtm(geo.machines[idx[0]].out[0] || rezept)}.`, tun: () => markiere(stehendeGruppen.flatMap(([, i]) => i)) });
+    punkte.push({ stufe: 'krit', icon: geo.machines[idx[0]].out[0] || typ, titel: tr(steht === 1 ? '{0} Maschine steht' : '{0} Maschinen stehen', fmt(steht)),
+      text: tr('Am meisten: {0} für {1}.', stueckzahl(idx.length, typ), dtm(geo.machines[idx[0]].out[0] || rezept)), tun: () => markiere(stehendeGruppen.flatMap(([, i]) => i)) });
   }
   // 6. Der nächste Meilenstein
   const m = ziele && naechsterMeilenstein();
-  if (m) punkte.push({ stufe: 'ziel', titel: `Nächster Meilenstein: ${dt(m.n)}`,
-    text: m.fehlt.length ? `Es fehlen noch ${m.fehlt.map(([n, f]) => stueckzahl(f, n)).join(' und ')}.` : 'Alles liegt im Lager, er kann gekauft werden.', tun: () => zeigeReiter('ziele') });
+  if (m) punkte.push({ stufe: 'ziel', titel: tr('Nächster Meilenstein: {0}', dt(m.n)),
+    text: m.fehlt.length ? tr('Es fehlen noch {0}.', aufzaehlung(m.fehlt.map(([n, f]) => stueckzahl(f, n)))) : tr('Alles liegt im Lager, er kann gekauft werden.'), tun: () => zeigeReiter('ziele') });
 
   const liste = $('#tun-liste');
   liste.replaceChildren();
@@ -973,21 +974,21 @@ function zeichneVerlaeufe() {
   $('#strom-legende').hidden = p.length < 2;
   if (p.length < 2) {
     $('#strom-verlauf').replaceChildren();
-    text.textContent = `Noch kein Verlauf. Der Sammler zeichnet alle ${Math.round(verlauf.intervall / 60)} Minuten auf, solange das Spiel läuft.`;
+    text.textContent = tr('Noch kein Verlauf. Der Sammler zeichnet alle {0} Minuten auf, solange das Spiel läuft.', Math.round(verlauf.intervall / 60));
   } else {
     zeichneVerlauf($('#strom-verlauf'), [
-      { name: 'Kraftwerksleistung', klasse: 'leistung', werte: p.map((x) => [x.t, x.s[1]]), stufe: true },
-      { name: 'Verbrauch', klasse: 'verbrauch', werte: p.map((x) => [x.t, x.s[0]]) },
+      { name: tr('Kraftwerksleistung'), klasse: 'leistung', werte: p.map((x) => [x.t, x.s[1]]), stufe: true },
+      { name: tr('Verbrauch'), klasse: 'verbrauch', werte: p.map((x) => [x.t, x.s[0]]) },
     ], { ...opt, einheit: 'MW' });
     const v = p.map((x) => x.s[0]);
     const stunden = Math.max(1, Math.round((p.at(-1).t - p[0].t) / 3600));
-    text.textContent = `${stunden === 1 ? 'Letzte Stunde' : `Letzte ${stunden} Stunden`}: Verbrauch zwischen ${fmt(Math.min(...v))} und ${fmt(Math.max(...v))} MW.`;
+    text.textContent = tr(stunden === 1 ? 'Letzte Stunde: Verbrauch zwischen {1} und {2} MW.' : 'Letzte {0} Stunden: Verbrauch zwischen {1} und {2} MW.', stunden, fmt(Math.min(...v)), fmt(Math.max(...v)));
   }
   // Minilinien in der Produktionsliste
   document.querySelectorAll('#prod-liste li[data-name]').forEach((li) => {
     li.querySelector('.mini')?.remove();
     const werte = p.map((x) => [x.t, x.w?.[li.dataset.name] ?? 0]);
-    if (p.length > 2) li.querySelector('b').before(minilinie(werte, { ...opt, klasse: 'prod-linie', titel: `${dtm(li.dataset.name)}, letzte ${verlauf.stunden} Stunden` }));
+    if (p.length > 2) li.querySelector('b').before(minilinie(werte, { ...opt, klasse: 'prod-linie', titel: tr('{0}, letzte {1} Stunden', dtm(li.dataset.name), verlauf.stunden) }));
   });
 }
 async function ladeVerlauf() {
@@ -1013,7 +1014,7 @@ function kraftwerksGruppen() {
     };
   }).sort((a, b) => b.mw - a.mw);
 }
-const spanne = (s) => (s < 90 ? `${fmt(Math.max(1, Math.round(s)))} Sekunden` : s < 5400 ? `${fmt(Math.round(s / 60))} Minuten` : `${fmt(s / 3600, 1)} Stunden`);
+const spanne = (s) => (s < 90 ? tr('{0} Sekunden', fmt(Math.max(1, Math.round(s)))) : s < 5400 ? tr('{0} Minuten', fmt(Math.round(s / 60))) : tr('{0} Stunden', fmt(s / 3600, 1)));
 function zeichneKraftwerke() {
   if (!lager?.kraftwerke || !schichten.maschinen) return;
   const stand = new Map(lager.kraftwerke.map((k) => [key(k.x, k.y), k]));
@@ -1022,7 +1023,7 @@ function zeichneKraftwerke() {
     if (!k) return;
     const leer = !k.f || k.wasser === false;
     c.classList.toggle('leer', leer);
-    c.dataset.tipp = `${dt(k.n)}|${fmt(k.cap)} MW, ${!k.f ? 'ohne Brennstoff' : `${fmt(k.menge)} ${k.menge === 1 ? dt(k.f) : dtm(k.f)} im Puffer`}${k.wasser === false ? ', ohne Wasser' : ''}`;
+    c.dataset.tipp = `${dt(k.n)}|${fmt(k.cap)} MW, ${!k.f ? tr('ohne Brennstoff') : tr('{0} {1} im Puffer', fmt(k.menge), k.menge === 1 ? dt(k.f) : dtm(k.f))}${k.wasser === false ? tr(', ohne Wasser') : ''}`;
   });
   const liste = $('#kraftwerk-liste');
   liste.replaceChildren();
@@ -1034,7 +1035,7 @@ function zeichneKraftwerke() {
     if (ico) b.firstChild.prepend(ico);
     b.lastChild.textContent = `${fmt(g.mw)} MW`;
     const probleme = [...new Set([...g.leer, ...g.ohneWasser])];
-    b.title = probleme.length ? 'Die ohne Brennstoff oder Wasser im Plan zeigen' : `${dtm(g.n)} im Plan zeigen`;
+    b.title = probleme.length ? tr('Die ohne Brennstoff oder Wasser im Plan zeigen') : tr('{0} im Plan zeigen', dtm(g.n));
     b.addEventListener('click', () => markiereAlles({ anlagen: probleme.length ? probleme : g.liste }));
     const p = document.createElement('p');
     p.className = 'engpass-detail';
@@ -1044,26 +1045,26 @@ function zeichneKraftwerke() {
       // Was die übrigen Verbraucher (Gießereien, andere Kraftwerksarten) abziehen, fehlt den Kraftwerken
       const v = verteilung(g.f), andere = v.bedarf - g.bedarf, bleibt = v.angebot - andere;
       knapp = bleibt < g.bedarf * 0.98;
-      p.append(knopfFuer(g.f, dt(g.f)), `: ${menge(v.angebot)} / min möglich. `);
-      saetze.push(andere > 0.5 ? `Andere Verbraucher brauchen ${menge(andere)}, die ${dtm(g.n)} bei Volllast ${menge(g.bedarf)}.` : `Die ${dtm(g.n)} brauchen bei Volllast ${menge(g.bedarf)}.`);
+      p.append(knopfFuer(g.f, dt(g.f)), `: ${tr('{0} / min möglich.', menge(v.angebot))} `);
+      saetze.push(andere > 0.5 ? tr('Andere Verbraucher brauchen {0}, die {1} bei Volllast {2}.', menge(andere), dtm(g.n), menge(g.bedarf)) : tr('Die {0} brauchen bei Volllast {1}.', dtm(g.n), menge(g.bedarf)));
       const gemessen = vorratsTrend(g)?.leer; // dann steht unten die Uhrzeit aus dem Verlauf statt der Rechnung bei Volllast
-      saetze.push(knapp ? `Es fehlen ${menge(g.bedarf - Math.max(0, bleibt))}${gemessen ? '.' : `, der Vorrat in den Kraftwerken reicht dann ${spanne(g.reicht)}.`}` : `Übrig bleiben ${menge(bleibt - g.bedarf)}.`);
+      saetze.push(knapp ? (gemessen ? tr('Es fehlen {0}.', menge(g.bedarf - Math.max(0, bleibt))) : tr('Es fehlen {0}, der Vorrat in den Kraftwerken reicht dann {1}.', menge(g.bedarf - Math.max(0, bleibt)), spanne(g.reicht))) : tr('Übrig bleiben {0}.', menge(bleibt - g.bedarf)));
     }
     if (g.wasser) {
       // Kühlwasser: ohne Wasser stehen die Generatoren genauso still wie ohne Brennstoff
       const w = verteilung('Water'), andere = w.bedarf - g.wasser, bleibt = w.angebot - andere;
       const fehlt = g.wasser - Math.max(0, bleibt);
-      saetze.push(`Dazu ${menge(g.wasser)} m³ Kühlwasser pro Minute bei Volllast, die Pumpen schaffen ${menge(w.angebot)} m³${andere > 0.5 ? `, andere brauchen davon ${menge(andere)} m³` : ''}.`);
-      if (fehlt > 0.5) { saetze.push(`Es fehlen ${menge(fehlt)} m³, dann laufen nicht alle ${dtm(g.n)}.`); knapp = true; }
+      saetze.push(tr('Dazu {0} m³ Kühlwasser pro Minute bei Volllast, die Pumpen schaffen {1} m³{2}.', menge(g.wasser), menge(w.angebot), andere > 0.5 ? tr(', andere brauchen davon {0} m³', menge(andere)) : ''));
+      if (fehlt > 0.5) { saetze.push(tr('Es fehlen {0} m³, dann laufen nicht alle {1}.', menge(fehlt), dtm(g.n))); knapp = true; }
     }
     const vt = vorratsTrend(g);
-    if (vt?.leer) saetze.push(`Der Vorrat in den Kraftwerken sinkt um ${menge(-vt.proMinute)} pro Minute und ist gegen ${uhr(vt.leer)} aufgebraucht.`);
-    if (g.leer.length) saetze.push(`${g.leer.length === g.liste.length ? 'Alle' : fmt(g.leer.length)} ohne Brennstoff.`);
-    if (g.ohneWasser.length) saetze.push(`${g.ohneWasser.length === g.liste.length ? 'Alle' : fmt(g.ohneWasser.length)} ohne Wasser.`);
+    if (vt?.leer) saetze.push(tr('Der Vorrat in den Kraftwerken sinkt um {0} pro Minute und ist gegen {1} aufgebraucht.', menge(-vt.proMinute), uhr(vt.leer)));
+    if (g.leer.length) saetze.push(tr('{0} ohne Brennstoff.', g.leer.length === g.liste.length ? tr('Alle') : fmt(g.leer.length)));
+    if (g.ohneWasser.length) saetze.push(tr('{0} ohne Wasser.', g.ohneWasser.length === g.liste.length ? tr('Alle') : fmt(g.ohneWasser.length)));
     p.append(saetze.join(' '));
     const werte = vorratsWerte(g.n);
     if (werte.length > 2) {
-      const ml = minilinie(werte, { stunden: verlauf.stunden, intervall: verlauf.intervall, klasse: `vorrat${vt?.leer ? ' sinkt' : ''}`, titel: `Brennstoff in den ${dtm(g.n)}, letzte ${verlauf.stunden} Stunden` });
+      const ml = minilinie(werte, { stunden: verlauf.stunden, intervall: verlauf.intervall, klasse: `vorrat${vt?.leer ? ' sinkt' : ''}`, titel: tr('Brennstoff in den {0}, letzte {1} Stunden', dtm(g.n), verlauf.stunden) });
       b.lastChild.before(ml);
     }
     if (probleme.length || knapp || vt?.leer) b.classList.add('achtung');
@@ -1078,7 +1079,7 @@ const zeigeImPlan = (name) => { $('#suche').value = dtm(name); suche(true); };
 function knopfFuer(name, text) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'wort'; b.textContent = text;
-  b.title = `${dtm(name)} im Plan zeigen`;
+  b.title = tr('{0} im Plan zeigen', dtm(name));
   b.addEventListener('click', () => zeigeImPlan(name));
   return b;
 }
@@ -1087,12 +1088,12 @@ function herkunft(name, rest) {
   const p = live?.products?.[name], cap = p?.cap || 0, jetzt = p?.prod || 0;
   if (cap > 0) {
     const min = rest / cap;
-    const zeit = min < 90 ? `${fmt(Math.max(1, Math.round(min)))} Minuten` : `${fmt(min / 60, min < 600 ? 1 : 0)} Stunden`;
-    return `Die Fabrik schafft bis ${fmt(cap, 1)} / min${!live.paused && jetzt > 0 ? `, gerade ${fmt(jetzt, 1)}` : ''}. Bei voller Leistung fehlt der Rest in ${zeit}.`;
+    const zeit = min < 90 ? tr('{0} Minuten', fmt(Math.max(1, Math.round(min)))) : tr('{0} Stunden', fmt(min / 60, min < 600 ? 1 : 0));
+    return tr('Die Fabrik schafft bis {0} / min{1}. Bei voller Leistung fehlt der Rest in {2}.', fmt(cap, 1), !live.paused && jetzt > 0 ? tr(', gerade {0}', fmt(jetzt, 1)) : '', zeit);
   }
   const sperre = ziele.gesperrt?.[name];
-  if (sperre) return `Das Rezept kommt erst mit dem Meilenstein „${dt(sperre)}“.`;
-  return 'Wird in der Fabrik noch nicht hergestellt.';
+  if (sperre) return tr('Das Rezept kommt erst mit dem Meilenstein „{0}“.', dt(sperre));
+  return tr('Wird in der Fabrik noch nicht hergestellt.');
 }
 function meilensteinZeilen() {
   const fuerAufzug = new Set(ziele.aufzug?.teile?.map(([n]) => ziele.gesperrt?.[n]).filter(Boolean));
@@ -1111,25 +1112,25 @@ function zeichneZiele() {
   liste.replaceChildren();
   const ab = ziele.nach_aufzug?.stufen?.[0];
   if (!a) kopf.textContent = '';
-  else if (a.fertig) kopf.textContent = `${dt('Space Elevator')}: alle Phasen abgeschlossen.`;
+  else if (a.fertig) kopf.textContent = tr('{0}: alle Phasen abgeschlossen.', dt('Space Elevator'));
   else {
-    kopf.textContent = a.bereit ? `${dt(a.name)}: alles abgegeben, die nächste Phase kann starten.`
-      : `${dt(a.name)}: ${ab ? `Ab Stufe ${ab} geht es erst weiter, wenn diese Teile abgegeben sind.` : 'Diese Teile braucht die nächste Phase.'}`;
+    kopf.textContent = a.bereit ? tr('{0}: alles abgegeben, die nächste Phase kann starten.', dt(a.name))
+      : `${dt(a.name)}: ${ab ? tr('Ab Stufe {0} geht es erst weiter, wenn diese Teile abgegeben sind.', ab) : tr('Diese Teile braucht die nächste Phase.')}`;
     for (const [name, gesamt, rest] of a.teile) {
       const li = document.createElement('li'), b = document.createElement('button'), lagernd = imLager(name);
       b.type = 'button'; b.innerHTML = '<span></span><small></small>';
       b.firstChild.textContent = dtm(name);
       const ico = iconImg(name);
       if (ico) b.firstChild.prepend(ico);
-      b.lastChild.textContent = `${fmt(gesamt - rest)} von ${fmt(gesamt)}`;
+      b.lastChild.textContent = tr('{0} von {1}', fmt(gesamt - rest), fmt(gesamt));
       b.classList.toggle('erledigt', rest === 0 || lagernd >= rest);
-      b.title = `${dtm(name)} im Plan zeigen`;
+      b.title = tr('{0} im Plan zeigen', dtm(name));
       b.addEventListener('click', () => zeigeImPlan(name));
       const p = document.createElement('p');
       p.className = 'engpass-detail';
-      p.textContent = rest === 0 ? 'Vollständig abgegeben.'
-        : lagernd >= rest ? `Liegt komplett im Lager (${fmt(lagernd)}), es muss nur noch abgegeben werden.`
-        : `${lagernd ? `${fmt(lagernd)} im Lager, es fehlen ${fmt(rest - lagernd)}.` : `Keine im Lager.`} ${herkunft(name, rest - lagernd)}`;
+      p.textContent = rest === 0 ? tr('Vollständig abgegeben.')
+        : lagernd >= rest ? tr('Liegt komplett im Lager ({0}), es muss nur noch abgegeben werden.', fmt(lagernd))
+        : `${lagernd ? tr('{0} im Lager, es fehlen {1}.', fmt(lagernd), fmt(rest - lagernd)) : tr('Keine im Lager.')} ${herkunft(name, rest - lagernd)}`;
       li.append(b, p); liste.appendChild(li);
     }
   }
@@ -1142,28 +1143,28 @@ function zeichneZiele() {
     const li = document.createElement('li'), k = document.createElement('div');
     k.className = 'ziel-kopf'; k.innerHTML = '<span></span><small></small>';
     k.firstChild.textContent = dt(m.n);
-    k.lastChild.textContent = m.fehlt.length ? `Stufe ${m.stufe}` : `Stufe ${m.stufe}, kaufbar`;
+    k.lastChild.textContent = m.fehlt.length ? tr('Stufe {0}', m.stufe) : tr('Stufe {0}, kaufbar', m.stufe);
     k.lastChild.classList.toggle('gut', !m.fehlt.length);
     const p = document.createElement('p');
     p.className = 'engpass-detail';
-    if (m.aufzug) p.append(Object.assign(document.createElement('span'), { className: 'vorrang', textContent: `Bringt die gesperrten Rezepte für den ${dt(a.name)}. ` }));
-    if (!m.fehlt.length) p.append('Alles Nötige liegt im Lager. ');
+    if (m.aufzug) p.append(Object.assign(document.createElement('span'), { className: 'vorrang', textContent: `${tr('Bringt die gesperrten Rezepte für den {0}.', dt(a.name))} ` }));
+    if (!m.fehlt.length) p.append(`${tr('Alles Nötige liegt im Lager.')} `);
     else {
-      p.append('Fehlt: ');
+      p.append(`${tr('Fehlt:')} `);
       m.fehlt.forEach(([n, f], i) => {
-        if (i) p.append(i === m.fehlt.length - 1 ? ' und ' : ', ');
+        if (i) p.append(i === m.fehlt.length - 1 ? ` ${tr('und')} ` : ', ');
         p.append(imPlan.has(n) ? knopfFuer(n, stueckzahl(f, n)) : Object.assign(document.createElement('span'), { className: 'fehlt', textContent: stueckzahl(f, n) })); // nur klickbar, wenn es im Plan vorkommt
         const sperre = ziele.gesperrt?.[n];
-        if (sperre && sperre !== m.n) p.append(` (erst mit „${dt(sperre)}“)`);
-        else if (!(live?.products?.[n]?.cap > 0)) p.append(' (nicht hergestellt)');
+        if (sperre && sperre !== m.n) p.append(` ${tr('(erst mit „{0}“)', dt(sperre))}`);
+        else if (!(live?.products?.[n]?.cap > 0)) p.append(` (${tr('nicht hergestellt')})`);
       });
       p.append('. ');
     }
     const zeigen = m.bringt.length > 5 ? 4 : m.bringt.length, bringt = m.bringt.slice(0, zeigen).map(dt);
-    if (bringt.length) p.append(`Schaltet frei: ${zeigen < m.bringt.length ? `${bringt.join(', ')} und ${m.bringt.length - zeigen} weitere` : bringt.length > 1 ? `${bringt.slice(0, -1).join(', ')} und ${bringt.at(-1)}` : bringt[0]}.`);
+    if (bringt.length) p.append(tr('Schaltet frei: {0}.', zeigen < m.bringt.length ? tr('{0} und {1} weitere', bringt.join(', '), m.bringt.length - zeigen) : aufzaehlung(bringt)));
     li.append(k, p);
     if (m.fehlt.length && rezepte) { // Ketten für alles, was noch fehlt, im Planer zeigen
-      const plankn = Object.assign(document.createElement('button'), { type: 'button', className: 'mehr', textContent: 'Ketten dafür planen' });
+      const plankn = Object.assign(document.createElement('button'), { type: 'button', className: 'mehr', textContent: tr('Ketten dafür planen') });
       plankn.addEventListener('click', () => planeMeilenstein(m));
       li.append(plankn);
     }
@@ -1180,7 +1181,7 @@ async function ladeZiele() {
 let rezepte = null, planNamen = [];
 const plan = { einzel: null, meilenstein: null, minuten: 60 }; // einzel: { item, menge }; meilenstein: { n, teile: [[item, fehlt]] }
 let planAdresse = null; // aus dem Link gelesen, wartet auf Rezepte und Meilensteine
-const PLAN_ART = { Milestone: 'Meilenstein', 'M.A.M.': 'M.A.M.-Forschung', Alternate: 'Festplatten-Fund', 'Hard Drive': 'Festplatten-Fund' };
+const PLAN_ART = { Milestone: 'Meilenstein', 'M.A.M.': 'M.A.M.-Forschung', Alternate: 'Festplatten-Fund', 'Hard Drive': 'Festplatten-Fund' }; // Anzeige über tr()
 const planZiele = () => (plan.meilenstein ? plan.meilenstein.teile.map(([item, f]) => ({ item, menge: f / plan.minuten })) : plan.einzel ? [plan.einzel] : []);
 // Eingetippt wird deutsch (Einzahl oder Mehrzahl) oder englisch; gerechnet wird mit dem Spielnamen
 function planName(text) {
@@ -1189,8 +1190,8 @@ function planName(text) {
   return planNamen.find((n) => [dt(n), dtm(n), n].some((x) => x.toLowerCase() === k)) || null;
 }
 function fuellePlanVorschlaege() {
-  $('#plan-item').placeholder = `z. B. ${dt('Modular Frame')}`;
-  $('#plan-vorschlaege').replaceChildren(...planNamen.map(dt).sort((a, b) => a.localeCompare(b, 'de'))
+  $('#plan-item').placeholder = tr('z. B. {0}', dt('Modular Frame'));
+  $('#plan-vorschlaege').replaceChildren(...planNamen.map(dt).sort((a, b) => a.localeCompare(b, englisch() ? 'en' : 'de'))
     .map((n) => Object.assign(document.createElement('option'), { value: n })));
 }
 function planGrundlage() {
@@ -1204,7 +1205,7 @@ function zeichnePlaner() {
   const ms = plan.meilenstein;
   $('#plan-meilenstein').hidden = !ms;
   $('#plan-form').hidden = !!ms;
-  if (ms) { $('#plan-ms-name').textContent = `Meilenstein „${dt(ms.n)}“: was noch fehlt, abgegeben`; }
+  if (ms) { $('#plan-ms-name').textContent = tr('Meilenstein „{0}“: was noch fehlt, abgegeben', dt(ms.n)); }
   const ziele = planZiele().filter((z) => z.menge > 0);
   $('#plan-ergebnis').hidden = !ziele.length || !rezepte || !geo;
   if ($('#plan-ergebnis').hidden) return;
@@ -1219,21 +1220,21 @@ function zeichnePlaner() {
   summe.replaceChildren();
   const fett = (t) => Object.assign(document.createElement('b'), { textContent: t });
   if (maschinen.length) {
-    summe.append('Neu zu bauen: ');
-    maschinen.forEach(([m, n], i) => { if (i) summe.append(i === maschinen.length - 1 ? ' und ' : ', '); summe.append(fett(stueckzahl(n, m))); });
-    summe.append(' (bei 100 % Takt).');
-  } else summe.append('Es muss nichts gebaut werden: Die freie Kapazität der Fabrik reicht.');
+    summe.append(`${tr('Neu zu bauen:')} `);
+    maschinen.forEach(([m, n], i) => { if (i) summe.append(i === maschinen.length - 1 ? ` ${tr('und')} ` : ', '); summe.append(fett(stueckzahl(n, m))); });
+    summe.append(` ${tr('(bei 100 % Takt).')}`);
+  } else summe.append(tr('Es muss nichts gebaut werden: Die freie Kapazität der Fabrik reicht.'));
   const fehlend = e.roh.filter((r) => r.fehlt > 0.05 && !r.hand);
   if (fehlend.length) {
-    summe.append(' Rohstoffe fehlen: ');
+    summe.append(` ${tr('Rohstoffe fehlen:')} `);
     fehlend.forEach((r, i) => {
-      if (i) summe.append(i === fehlend.length - 1 ? ' und ' : ', ');
+      if (i) summe.append(i === fehlend.length - 1 ? ` ${tr('und')} ` : ', ');
       summe.append(Object.assign(document.createElement('span'), { className: 'fehlt', textContent: `${fmtP(r.fehlt)} ${dtm(r.item)} / min` }));
     });
     summe.append('.');
   }
   const gesperrt = e.zeilen.filter((z) => z.gesperrt);
-  if (gesperrt.length) summe.append(` ${gesperrt.length === 1 ? 'Ein Rezept ist' : `${gesperrt.length} Rezepte sind`} noch gesperrt, dort endet die Rechnung.`);
+  if (gesperrt.length) summe.append(` ${tr(gesperrt.length === 1 ? 'Ein Rezept ist noch gesperrt, dort endet die Rechnung.' : '{0} Rezepte sind noch gesperrt, dort endet die Rechnung.', gesperrt.length)}`);
 
   // Schritte: vom Ziel zu den Zutaten
   const liste = $('#plan-liste');
@@ -1244,24 +1245,24 @@ function zeichnePlaner() {
     b.firstChild.textContent = dtm(z.item);
     const ico = iconImg(z.item);
     if (ico) b.firstChild.prepend(ico);
-    b.title = `${dtm(z.item)} im Plan zeigen`;
+    b.title = tr('{0} im Plan zeigen', dtm(z.item));
     b.addEventListener('click', () => { $('#suche').value = dtm(z.item); suche(true); });
     p.className = 'engpass-detail';
     if (z.gesperrt) {
-      b.lastChild.textContent = 'gesperrt';
+      b.lastChild.textContent = tr('gesperrt');
       const von = z.gesperrt;
-      p.textContent = `${fmtP(z.bedarf)} / min nötig. Das Rezept „${dt(z.rezept)}“ ist noch gesperrt${von.n ? `: „${dt(von.n)}“ (${PLAN_ART[von.t] || von.t}${von.t === 'Milestone' && von.stufe ? `, Stufe ${von.stufe}` : ''}) schaltet es frei` : ''}. Darunter rechnet der Planer nicht weiter.`;
+      p.textContent = `${tr('{0} / min nötig.', fmtP(z.bedarf))} ${tr('Das Rezept „{0}“ ist noch gesperrt', dt(z.rezept))}${von.n ? tr(': „{0}“ ({1}{2}) schaltet es frei', dt(von.n), tr(PLAN_ART[von.t] || von.t), von.t === 'Milestone' && von.stufe ? tr(', Stufe {0}', von.stufe) : '') : ''}. ${tr('Darunter rechnet der Planer nicht weiter.')}`;
     } else if (z.anzahl == null) {
-      b.lastChild.textContent = 'frei';
+      b.lastChild.textContent = tr('frei');
       li.classList.add('plan-liste-gedeckt');
-      p.textContent = `${fmtP(z.bedarf)} / min nötig, alles aus der freien Kapazität der Fabrik.`;
+      p.textContent = tr('{0} / min nötig, alles aus der freien Kapazität der Fabrik.', fmtP(z.bedarf));
     } else {
       b.lastChild.textContent = `+${stueckzahl(aufrunden(z.anzahl), z.maschine)}`;
-      let t = `${fmtP(z.bedarf)} / min nötig${z.ausFrei > 0.05 ? `, davon ${fmtP(z.ausFrei)} frei in der Fabrik` : ''}. `;
-      t += `${z.alt ? 'Alternativrezept' : 'Rezept'} „${dt(z.rezept)}“, je ${dt(z.maschine)} ${fmtP(z.je)} / min${Math.abs(z.anzahl - aufrunden(z.anzahl)) > 0.005 ? `, genau ${fmtP(z.anzahl)} Maschinen` : ''}. `;
-      t += `Braucht ${z.ein.map(([i, v]) => `${fmtP(v)} ${dtm(i)}`).join(' und ')} pro Minute.`;
-      if (z.neben?.length) t += ` Nebenbei: ${z.neben.map(([i, v]) => `${fmtP(v)} ${dtm(i)}`).join(' und ')}.`;
-      p.textContent = t;
+      let s = `${tr('{0} / min nötig{1}.', fmtP(z.bedarf), z.ausFrei > 0.05 ? tr(', davon {0} frei in der Fabrik', fmtP(z.ausFrei)) : '')} `;
+      s += `${tr(z.alt ? 'Alternativrezept „{0}“, je {1} {2} / min{3}.' : 'Rezept „{0}“, je {1} {2} / min{3}.', dt(z.rezept).replace(/^(Alternativ|Alternate): /, ''), dt(z.maschine), fmtP(z.je), Math.abs(z.anzahl - aufrunden(z.anzahl)) > 0.005 ? tr(', genau {0} Maschinen', fmtP(z.anzahl)) : '')} `;
+      s += tr('Braucht {0} pro Minute.', aufzaehlung(z.ein.map(([i, v]) => `${fmtP(v)} ${dtm(i)}`)));
+      if (z.neben?.length) s += ` ${tr('Nebenbei: {0}.', aufzaehlung(z.neben.map(([i, v]) => `${fmtP(v)} ${dtm(i)}`)))}`;
+      p.textContent = s;
     }
     li.append(b, p); liste.appendChild(li);
   }
@@ -1277,12 +1278,12 @@ function zeichnePlaner() {
     const ico = iconImg(r.item);
     if (ico) b.firstChild.prepend(ico);
     b.lastChild.textContent = `${fmtP(r.bedarf)} / min`;
-    b.title = `${dtm(r.item)} im Plan zeigen`;
+    b.title = tr('{0} im Plan zeigen', dtm(r.item));
     b.addEventListener('click', () => { $('#suche').value = dtm(r.item); suche(true); });
     p.className = 'engpass-detail';
-    p.textContent = r.hand ? 'Wird nirgends hergestellt: kommt von Hand oder aus dem Lager.'
-      : r.fehlt > 0.05 ? `${r.ausFrei > 0.05 ? `${fmtP(r.ausFrei)} / min sind frei, ` : ''}es fehlen ${fmtP(r.fehlt)} / min: mehr fördern.`
-      : `Reicht aus der freien Fördermenge (${fmtP(r.ausFrei)} / min).`;
+    p.textContent = r.hand ? tr('Wird nirgends hergestellt: kommt von Hand oder aus dem Lager.')
+      : r.fehlt > 0.05 ? tr('{0}{1} / min fehlen: mehr fördern.', r.ausFrei > 0.05 ? tr('{0} / min sind frei, ', fmtP(r.ausFrei)) : '', fmtP(r.fehlt))
+      : tr('Reicht aus der freien Fördermenge ({0} / min).', fmtP(r.ausFrei));
     li.append(b, p); rl.appendChild(li);
   }
   $('#plan-roh').previousElementSibling.hidden = !e.roh.length;
@@ -1291,7 +1292,7 @@ function planAusFormular() {
   const text = $('#plan-item').value, menge = parseFloat($('#plan-menge').value.replace(',', '.'));
   const item = planName(text), fehler = $('#plan-fehler');
   fehler.hidden = !text.trim() || !!item || !rezepte;
-  if (!fehler.hidden) fehler.textContent = 'Diesen Gegenstand kenne ich nicht. Die Vorschläge im Feld zeigen, was sich herstellen lässt.';
+  if (!fehler.hidden) fehler.textContent = tr('Diesen Gegenstand kenne ich nicht. Die Vorschläge im Feld zeigen, was sich herstellen lässt.');
   plan.meilenstein = null;
   plan.einzel = item && menge > 0 ? { item, menge } : null;
   zeichnePlaner(); merkeAdresse();
@@ -1354,8 +1355,8 @@ function vorkommenTafel() {
     const ico = iconImg(z.t);
     if (ico) b.firstChild.prepend(ico);
     const rein = Object.entries(z.je).filter(([, n]) => n).map(([p, n]) => `${n} ${REINHEIT[p] || p}`).join(', ');
-    b.lastChild.textContent = `${rein}, ab ${fmt(z.ab)} m`;
-    b.title = `${dt(z.t)}: ${z.idx.length} frei, das nächste ${fmt(z.ab)} m vom HUB – Klick zeigt sie im Plan`;
+    b.lastChild.textContent = tr('{0}, ab {1} m', rein, fmt(z.ab));
+    b.title = tr('{0}: {1} frei, das nächste {2} m vom HUB – Klick zeigt sie im Plan', dt(z.t), z.idx.length, fmt(z.ab));
     b.addEventListener('click', () => { leereSuche(); markiereAlles({ vorkommen: z.idx }); });
     li.appendChild(b); liste.appendChild(li);
   }
@@ -1377,8 +1378,8 @@ function zeichneLager() {
 
   // Gezählt wird in Industrial Storage Containern (48 Plätze): Menge ÷ Stapelgröße ÷ 48
   const isc = lager.isc;
-  $('#lager-summe').textContent = `${fmt(isc.belegt, 1)} von ${fmt(isc.gesamt, 1)} ISC belegt (${fmt(isc.gesamt ? (isc.belegt / isc.gesamt) * 100 : 0)}\u00a0%). Ein ISC sind ${isc.plaetze} volle Plätze.`;
-  const inIsc = (v) => (v == null ? '–' : v < 0.05 ? 'unter 0,1' : fmt(v, 1));
+  $('#lager-summe').textContent = tr('{0} von {1} ISC belegt ({2}\u00a0%). Ein ISC sind {3} volle Plätze.', fmt(isc.belegt, 1), fmt(isc.gesamt, 1), fmt(isc.gesamt ? (isc.belegt / isc.gesamt) * 100 : 0), isc.plaetze);
+  const inIsc = (v) => (v == null ? '–' : v < 0.05 ? tr('unter 0,1') : fmt(v, 1));
   const liste = $('#lager-liste');
   liste.replaceChildren();
   for (const [name, menge, wo, alsIsc] of lager.summe) {
@@ -1390,7 +1391,7 @@ function zeichneLager() {
     b.lastChild.innerHTML = '<span></span><b></b>';
     b.lastChild.firstChild.textContent = fmt(menge);
     b.lastChild.lastChild.textContent = inIsc(alsIsc);
-    b.title = `${dtm(name)}: ${fmt(menge)} Stück, liegt in ${wo.length === 1 ? 'einem Behälter' : `${wo.length} Behältern`} – Klick zeigt sie im Plan`;
+    b.title = tr(wo.length === 1 ? '{0}: {1} Stück, liegt in einem Behälter – Klick zeigt sie im Plan' : '{0}: {1} Stück, liegt in {2} Behältern – Klick zeigt sie im Plan', dtm(name), fmt(menge), wo.length);
     b.addEventListener('click', () => markiereKisten(wo));
     li.appendChild(b); liste.appendChild(li);
   }
@@ -1420,12 +1421,14 @@ async function aktualisiere(mitKarte) {
     zuTun();
     if (ansicht === 'fluss') fluss();
   } catch (e) {
-    $('#zustand').textContent = `Daten gerade nicht erreichbar (${e.message}).`;
+    $('#zustand').textContent = tr('Daten gerade nicht erreichbar ({0}).', e.message);
   }
 }
 if (matchMedia('(max-width: 860px)').matches) $('#ebenen').open = false;
 try { icons = await lade('icons/index.json'); } catch { icons = {}; }
 try { namen = await lade('namen.json'); } catch { namen = {}; }
+try { setzeSprache((await lade('live.json')).sprache); } catch { /* ohne live.json: Deutsch */ }
+uebersetzeSeite();
 try { spielkarte = await lade('karte/karte.json'); } catch { spielkarte = null; }
 if (spielkarte) {
   $('#spielkarte').hidden = false;

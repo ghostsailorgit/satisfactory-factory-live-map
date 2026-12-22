@@ -1,8 +1,9 @@
 // Produktionsketten als Fluss (Sankey): links die Rohstoffe, rechts Kraftwerke und Überschuss.
 // Bandbreite = Menge pro Minute. Eigene, kleine Umsetzung ohne Bibliothek.
 const NS = 'http://www.w3.org/2000/svg';
+import { t as tr, zahlenLocale } from './sprache.js';
 const SENKEN = ['Kraftwerke', 'Lager und Überschuss'];
-const fmt = (n) => n.toLocaleString('de-DE', { maximumFractionDigits: n < 10 ? 1 : 0 });
+const fmt = (n) => n.toLocaleString(zahlenLocale(), { maximumFractionDigits: n < 10 ? 1 : 0 });
 
 function el(name, attrs, parent) {
   const n = document.createElementNS(NS, name);
@@ -14,7 +15,7 @@ function el(name, attrs, parent) {
 export function zeichneFluss(svg, kette, produkte, iconUrl, anzeige, breite, hoeheVerfuegbar = 600) {
   svg.replaceChildren();
   if (!kette.length) {
-    el('text', { x: 24, y: 40, class: 'fluss-name' }, svg).textContent = 'Gerade fließt nichts – keine Maschine meldet Produktion.';
+    el('text', { x: 24, y: 40, class: 'fluss-name' }, svg).textContent = tr('Gerade fließt nichts – keine Maschine meldet Produktion.');
     svg.setAttribute('width', breite); svg.setAttribute('height', 80);
     return;
   }
@@ -82,7 +83,7 @@ export function zeichneFluss(svg, kette, produkte, iconUrl, anzeige, breite, hoe
       d: `M${x0} ${l.y0}C${xm} ${l.y0} ${xm} ${l.y1} ${x1} ${l.y1}L${x1} ${l.y1 + l.b}C${xm} ${l.y1 + l.b} ${xm} ${l.y0 + l.b} ${x0} ${l.y0 + l.b}Z`,
       fill: farbe(art(l.von)), class: 'fluss-band',
     }, gB);
-    el('title', {}, l.pfad).textContent = `${anzeige(l.von.name)} → ${anzeige(l.nach.name)}: ${fmt(l.v)} pro Minute`;
+    el('title', {}, l.pfad).textContent = tr('{0} → {1}: {2} pro Minute', anzeige(l.von.name), anzeige(l.nach.name), fmt(l.v));
   }
   for (const n of knoten.values()) {
     const g = el('g', { class: 'fluss-knoten', tabindex: 0 }, gK);
@@ -94,7 +95,7 @@ export function zeichneFluss(svg, kette, produkte, iconUrl, anzeige, breite, hoe
     if (ico) el('image', { href: ico, x: rechts ? n.x - 34 : n.x + knotenB + 6, y: n.y + n.h / 2 - 13, width: 26, height: 26 }, g);
     const ty = n.y + n.h / 2;
     el('text', { x: tx, y: ty - 2, 'text-anchor': anker, class: 'fluss-name' }, g).textContent = anzeige(n.name);
-    el('text', { x: tx, y: ty + 15, 'text-anchor': anker, class: 'fluss-menge' }, g).textContent = `${fmt(produkte[n.name]?.prod > 0 ? produkte[n.name].prod : n.wert)} / min`; // hergestellte Menge, nicht die Summe der Zutaten
+    el('text', { x: tx, y: ty + 15, 'text-anchor': anker, class: 'fluss-menge' }, g).textContent = `${fmt(produkte[n.name]?.prod > 0 ? produkte[n.name].prod : n.wert)} ${tr('/ min')}`; // hergestellte Menge, nicht die Summe der Zutaten
     if (mangel(n)) el('text', { x: tx, y: ty + 31, 'text-anchor': anker, class: 'fluss-mangel' }, g).textContent = `${fmt(mangel(n))} / min zu wenig`;
     // Hervorheben: alles, was in diesen Knoten fließt und aus ihm heraus
     const kette = new Set();

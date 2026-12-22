@@ -36,3 +36,28 @@ export function mehrzahl(name) {
   const davor = woerter.slice(0, -1).map((w) => (/^[A-ZÄÖÜa-zäöü][a-zäöüß]+(er|es)$/.test(w) ? w.slice(0, -1) : w));
   return [...davor, neu].join(' ');
 }
+
+
+// ---- Oberfläche in zwei Sprachen. Der deutsche Text ist zugleich der Schlüssel; Platzhalter {0}, {1} … für eingesetzte Werte.
+import { EN } from './en.js';
+let oberflaeche = 'de';
+/** Alles außer Deutsch zeigt die englische Oberfläche (die Namen der Gegenstände kommen aus dem Wiki in der eingestellten Sprache). */
+export const setzeSprache = (s) => { oberflaeche = s === 'de' ? 'de' : 'en'; document.documentElement.lang = oberflaeche; };
+export const englisch = () => oberflaeche === 'en';
+export const zahlenLocale = () => (englisch() ? 'en-US' : 'de-DE');
+export const t = (de, ...werte) => (englisch() ? (EN[de] ?? de) : de).replace(/\{(\d)\}/g, (_, i) => werte[i]);
+/** Aufzählung: „a, b und c“ / „a, b and c“ */
+export const aufzaehlung = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} ${t('und')} ${l.at(-1)}` : l[0] ?? '');
+/** Zeigt das statische HTML in der Oberfläche: Textknoten und title/aria-label/placeholder, deren deutscher Text in der Tabelle steht. */
+export function uebersetzeSeite(wurzel = document.body) {
+  if (!englisch()) return;
+  const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const k = n.nodeValue.trim();
+    if (k && EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]);
+  }
+  for (const e of wurzel.querySelectorAll('[title],[aria-label],[placeholder],[alt]')) {
+    for (const a of ['title', 'aria-label', 'placeholder', 'alt']) { const v = e.getAttribute(a); if (v && EN[v]) e.setAttribute(a, EN[v]); }
+  }
+  document.title = EN[document.title] ?? document.title;
+}
