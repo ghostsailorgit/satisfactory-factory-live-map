@@ -84,6 +84,27 @@
     </div>
 
     <div class="panel" id="p-ziele" role="tabpanel" aria-labelledby="r-ziele" hidden>
+      <section class="block" aria-labelledby="h-plan" id="plan">
+        <h2 id="h-plan">Was brauche ich für …? <small class="einheit">mit Fabrikrezepten</small></h2>
+        <form id="plan-form" class="plan-form" autocomplete="off">
+          <label class="plan-feld"><span>Gegenstand</span><input id="plan-item" type="text" list="plan-vorschlaege" placeholder="Gegenstand" spellcheck="false"></label>
+          <label class="plan-feld plan-menge"><span>pro Minute</span><input id="plan-menge" type="number" min="0.1" step="any" inputmode="decimal" value="10"></label>
+        </form>
+        <datalist id="plan-vorschlaege"></datalist>
+        <p id="plan-meilenstein" class="plan-meilenstein" hidden>
+          <span id="plan-ms-name"></span>
+          <label>in <input id="plan-minuten" type="number" min="1" step="1" inputmode="numeric" value="60"> Minuten</label>
+          <button type="button" class="mehr" id="plan-zurueck">Zurücksetzen</button>
+        </p>
+        <p id="plan-fehler" class="hinweis" hidden></p>
+        <div id="plan-ergebnis" hidden>
+          <p id="plan-summe" class="plan-summe"></p>
+          <ul id="plan-liste" class="liste engpass"></ul>
+          <button type="button" class="mehr" id="plan-mehr" hidden></button>
+          <h3 class="plan-unter">Rohstoffe</h3>
+          <ul id="plan-roh" class="liste engpass"></ul>
+        </div>
+      </section>
       <section class="block" aria-labelledby="h-aufzug" id="ziele">
         <h2 id="h-aufzug">Weltraumlift</h2>
         <p id="aufzug-kopf" class="hinweis"></p>

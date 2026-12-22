@@ -23,7 +23,7 @@ Bisher zeigt der Werkplan nur den Augenblick. Viele Fragen brauchen aber den Ver
 - **Züge mit echten Fahrten** prüfen und nachschärfen. Bisher fehlen Testdaten, weil im Spielstand noch kein Zug fährt.
 - **Einzelspieler** selbst ausprobieren und das README danach anpassen.
 
-## v0.4.0: Planen
+## v0.4.0: Planen (umgesetzt im Zweig `v0.4`, noch nicht veröffentlicht)
 
 - **„Was brauche ich für …?“:** Man gibt eine Menge pro Minute vor, zum Beispiel 10 modulare Rahmen, und die Kette rechnet rückwärts, wie viele Maschinen und Rohstoffe dafür noch fehlen. Grundlage sind die eigenen Rezepte der Fabrik.
 - **Meilensteine als Ziel:** Ein Klick auf einen offenen Meilenstein zeigt die Ketten für alle Teile, die noch fehlen.

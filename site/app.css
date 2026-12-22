@@ -437,3 +437,22 @@ button.wort:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 2p
   .schalter .lang { display: none; }
   .schalter .kurz { display: inline; }
 }
+
+/* Planer: Was brauche ich für …? */
+.plan-form { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.plan-feld { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; font-size: 13px; color: var(--leise); }
+.plan-feld.plan-menge { flex: 0 0 96px; }
+.plan-feld input, .plan-meilenstein input { height: 36px; padding: 0 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); color: var(--text); font: inherit; font-size: 15px; min-width: 0; }
+.plan-feld input::placeholder { color: var(--leise); }
+.plan-feld input:focus-visible, .plan-meilenstein input:focus-visible { outline: 2px solid var(--ficsit); outline-offset: 1px; }
+.plan-meilenstein { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0 0; font-size: 14px; }
+.plan-meilenstein #plan-ms-name { font-weight: 500; flex-basis: 100%; }
+.plan-meilenstein label { display: inline-flex; align-items: center; gap: 6px; color: var(--leise); }
+.plan-meilenstein input { width: 64px; text-align: right; }
+.plan-meilenstein .mehr { margin: 0 0 0 auto; padding: 0; }
+.plan-summe { margin: 14px 0 0; font-size: 15px; line-height: 1.45; }
+.plan-summe b { font-weight: 600; }
+.plan-summe .fehlt { color: var(--warn); }
+.plan-unter { margin: 18px 0 0; font: 500 13px Barlow, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--leise); }
+.plan-liste-gedeckt > button { color: var(--leise); }
+.plan-form[hidden], .plan-meilenstein[hidden] { display: none; }

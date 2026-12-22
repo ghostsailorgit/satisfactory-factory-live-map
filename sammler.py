@@ -19,7 +19,7 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
     Strom- und Produktionswerte aus Prometheus nach. Kein zusätzlicher Abruf beim Spielserver.
   - Namen in SPRACHE (Standard de): einmalig über die Sprachverweise des Satisfactory-Wikis, danach aus dem Cache.
     SPRACHE=en lässt die Namen wie im Spiel.
-Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json, verlauf.json – kompakt (Meter statt Zentimeter, gerundet).
+Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json, rezepte.json, verlauf.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
 import json, os, re, threading, time, urllib.parse, urllib.request
@@ -516,6 +516,47 @@ def build_ziele():
     uebersetze({m["n"] for m in meilensteine} | gebraucht | set(gesperrt.values()) | ({aufzug["name"]} if aufzug and aufzug.get("name") else set()))
 
 
+# Maschinentypen, die Rezepte herstellen (Klassenname → Anzeigename). Was die Fabrik schon gebaut hat, kommt zusätzlich über geo.klassen.
+MASCHINEN = {
+    "Build_SmelterMk1_C": "Smelter", "Build_FoundryMk1_C": "Foundry", "Build_ConstructorMk1_C": "Constructor",
+    "Build_AssemblerMk1_C": "Assembler", "Build_ManufacturerMk1_C": "Manufacturer", "Build_OilRefinery_C": "Refinery",
+    "Build_Packager_C": "Packager", "Build_Blender_C": "Blender", "Build_Converter_C": "Converter",
+    "Build_HadronCollider_C": "Particle Accelerator", "Build_QuantumEncoder_C": "Quantum Encoder",
+}
+
+
+def build_rezepte():
+    """Alle Rezepte, die eine Fabrikmaschine herstellt (kein Baumenü, keine Werkbank, kein FICSMAS), mit Mengen pro Minute
+    bei 100 % Takt. Gesperrte Rezepte nennen den Plan, der sie freischaltet. Das braucht der Planer im Browser,
+    um rückwärts zu rechnen (Was brauche ich für …?)."""
+    rezepte = frm("getRecipes")
+    schalter = {}  # Rezeptname → Plan, der es freischaltet (Meilenstein, M.A.M., Alternativrezept)
+    for sch in frm("getSchematics"):
+        for r in sch.get("Recipes", []):
+            n = r.get("Name") if isinstance(r, dict) else r
+            if n and n != "N/A":
+                schalter.setdefault(n, sch)
+    aus = []
+    for r in rezepte:
+        maschine = next((p for p in r.get("ProducedIn", []) if p.startswith("Build_")), None)
+        if not maschine or r.get("Events") or r.get("Category") == "FICSMAS":
+            continue
+        dauer = r.get("FactoryDuration") or 0
+        if dauer <= 0:
+            continue
+        rate = lambda l: [[x["Name"], round(x.get("FactoryRate", 0), 4)] for x in l]
+        e = {"n": r["Name"], "m": MASCHINEN.get(maschine, maschine), "mk": maschine,
+             "k": r.get("Category", ""), "alt": r["Name"].startswith("Alternate"), "frei": bool(r.get("Unlocked")),
+             "in": rate(r.get("Ingredients", [])), "out": rate(r.get("Products", []))}
+        if not e["frei"] and r["Name"] in schalter:
+            s = schalter[r["Name"]]
+            e["von"] = {"n": s.get("Name", ""), "t": s.get("Type", ""), "stufe": s.get("TechTier")}
+        aus.append(e)
+    write("rezepte.json", {"stand": int(time.time()), "rezepte": aus})
+    namen = {x[0] for e in aus for x in e["in"] + e["out"]} | {e["m"] for e in aus} | {e["von"]["n"] for e in aus if e.get("von")}
+    uebersetze(namen)
+
+
 VERLAUF = f"{CACHE}/verlauf.json"
 
 
@@ -623,7 +664,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         p = urllib.parse.urlparse(path).path
-        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json"):
+        if p in ("/geo.json", "/live.json", "/zuege.json", "/lager.json", "/ziele.json", "/rezepte.json"):
             return f"{DATA}{p}"
         if p == "/verlauf.json":
             return VERLAUF
@@ -673,5 +714,6 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(build_trains, TRAIN_INTERVAL, "zuege"), daemon=True).start()
     threading.Thread(target=loop, args=(build_lager, LAGER_INTERVAL, "lager"), daemon=True).start()
     threading.Thread(target=loop, args=(build_ziele, ZIELE_INTERVAL, "ziele"), daemon=True).start()
+    threading.Thread(target=loop, args=(build_rezepte, ZIELE_INTERVAL, "rezepte"), daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(20), loop(build_verlauf, VERLAUF_INTERVAL, "verlauf")), daemon=True).start()  # erst, wenn live.json und lager.json da sind
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
