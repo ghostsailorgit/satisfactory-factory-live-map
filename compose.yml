@@ -22,6 +22,9 @@ services:
       VERLAUF_STUNDEN: ${VERLAUF_STUNDEN:-24}
       ICON_SOURCE: ${ICON_SOURCE:-greeny/SatisfactoryTools@master:www/assets/images/items}
       SPRACHE: ${SPRACHE:-de}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      WEBHOOK_ART: ${WEBHOOK_ART:-json}
+      WACHE_INTERVAL: ${WACHE_INTERVAL:-60}
     volumes:
       - ./sammler.py:/srv/sammler.py:ro
       - ./site:/srv/site:ro

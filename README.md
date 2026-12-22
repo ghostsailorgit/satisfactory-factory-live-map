@@ -32,7 +32,9 @@ Rechts neben der Karte steht die Tafel mit fünf Reitern: **Lage**, **Ziele**, *
   - Sinkt der Vorrat in den Kraftwerken stetig, nennt die Seite aus dem Verlauf der letzten Stunde die Uhrzeit, zu der er aufgebraucht ist. Das steht auch unter „Zu tun“, selbst wenn rechnerisch genug hergestellt wird, aber zu wenig ankommt.
   - Kraftwerke ohne Brennstoff oder Wasser sind auf der Karte rot umrandet. Ein Klick zeigt sie im Plan.
 - **Nächste Ziele:** Was die nächste Phase des Weltraumlifts braucht und welche Meilensteine offen sind. Für jedes Teil steht da, wie viel schon abgegeben ist, wie viel im Lager liegt und wie lange die Fabrik für den Rest braucht. Ist ein Rezept noch gesperrt, nennt die Seite den Meilenstein, der es freischaltet. Bei jedem Meilenstein sieht man, was noch fehlt.
-- **Engpässe:** Was fehlt, wenn alle Maschinen voll laufen, mit einem konkreten Vorschlag: „Eisenbarren: +29 Schmelzöfen, die brauchen 870 Eisenerz pro Minute“. Bei Rohstoffen nennt die Seite das nächste freie Vorkommen. Der Brennstoff der Kraftwerke zählt mit.
+- **Planer („Was brauche ich für …?“):** Im Reiter Ziele eine Menge pro Minute eingeben, zum Beispiel 10 Modulare Rahmen. Der Planer rechnet rückwärts, wie viele Maschinen und welche Rohstoffe noch fehlen, mit den Rezepten der eigenen Fabrik und der freien Kapazität, die schon da ist. Bei einem offenen Meilenstein plant „Ketten dafür planen“ alles, was noch fehlt, mit einer einstellbaren Frist (Standard 60 Minuten). Ein noch gesperrtes Rezept bricht die Kette ab und nennt den Meilenstein, der es freischaltet. Die Eingabe steht im Link.
+- **Engpässe:** Was fehlt, wenn alle Maschinen voll laufen, mit einem konkreten Vorschlag: „Eisenbarren: +29 Schmelzöfen, die brauchen 870 Eisenerz pro Minute“. Würde ein freigeschaltetes Alternativrezept die Lücke mit freier Kapazität schließen, steht darunter ein Hinweis.
+- **Benachrichtigungen:** Auf Wunsch meldet der Werkplan per Webhook (Discord, ntfy oder allgemeines JSON), wenn eine Sicherung auslöst, ein Stromkreis ausfällt, Kraftwerke ohne Brennstoff stehen oder Kühlwasser fehlt, und wenn es wieder in Ordnung ist. Gemeldet wird nur beim Wechsel. Kurzes Flackern, Pausen und handbefüllte Biomassebrenner lösen nichts aus. Einschalten mit `WEBHOOK_URL` und `WEBHOOK_ART` in `.env`; die Adresse ist geheim. Bei Rohstoffen nennt die Seite das nächste freie Vorkommen. Der Brennstoff der Kraftwerke zählt mit.
 - **Produktion:** Menge pro Minute, was möglich wäre und was fehlt. Eine kleine Linie neben jeder Zahl zeigt den Verlauf der letzten 24 Stunden.
 - **Stehende Maschinen:** Nach Rezept gruppiert. Ein Klick zoomt im Plan hin.
 - **Züge:** Alle 10 Sekunden aktuell und weich gleitend, mit Geschwindigkeit, nächstem Bahnhof und Ladung. Auf Wunsch folgt die Karte einem Zug.
@@ -140,6 +142,7 @@ FRM läuft im Spielserver selbst, also fragt der Werkplan sparsam ab:
 | Züge und Spieler | getTrains, getPlayer | `TRAIN_INTERVAL`, Standard 10 s |
 | Lager und Brennstoff der Kraftwerke | getStorageInv, getGenerators | `LAGER_INTERVAL`, Standard 60 s |
 | Weltraumlift und Meilensteine | getSpaceElevator, getSchematics (rund 1 MB) | `ZIELE_INTERVAL`, Standard 10 min |
+| Benachrichtigung (nur mit `WEBHOOK_URL`) | getPower, getGenerators, getSessionInfo | `WACHE_INTERVAL`, Standard 60 s |
 | Verlauf | keine eigenen Abrufe: ein Messpunkt aus den schon geholten Werten, nur solange das Spiel läuft | `VERLAUF_INTERVAL`, Standard 5 min, `VERLAUF_STUNDEN` 24 |
 
 Der Browser fragt nie direkt beim Spielserver an. Er lädt nur die aufbereiteten Dateien vom Werkplan: `geo.json` mit ein paar hundert KB, `live.json`, `zuege.json`, `lager.json` und `ziele.json` mit wenigen KB, dazu `verlauf.json` mit bis zu einigen hundert KB.

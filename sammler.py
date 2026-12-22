@@ -22,7 +22,7 @@ Quellen (bewusst sparsam gegenüber dem Spielserver):
 Ausgabe: geo.json, live.json, zuege.json, lager.json, ziele.json, rezepte.json, verlauf.json – kompakt (Meter statt Zentimeter, gerundet).
 Nur Python-Standardbibliothek.
 """
-import json, os, re, threading, time, urllib.parse, urllib.request
+import json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 FRM = os.environ.get("FRM_URL", "http://localhost:8080").rstrip("/")
@@ -38,6 +38,9 @@ VERLAUF_INTERVAL = int(os.environ.get("VERLAUF_INTERVAL", "300"))
 VERLAUF_STUNDEN = int(os.environ.get("VERLAUF_STUNDEN", "24"))
 ZIELE_INTERVAL = int(os.environ.get("ZIELE_INTERVAL", "600"))  # getSchematics ist rund 1 MB groß
 ICON_SOURCE = os.environ.get("ICON_SOURCE", "greeny/SatisfactoryTools@master:www/assets/images/items")
+WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "").strip()  # leer = keine Benachrichtigungen; die Adresse ist geheim und wird nie ausgegeben
+WEBHOOK_ART = os.environ.get("WEBHOOK_ART", "json").strip().lower()  # discord | ntfy | json
+WACHE_INTERVAL = int(os.environ.get("WACHE_INTERVAL", "60"))
 GEO_INTERVAL = int(os.environ.get("GEO_INTERVAL", "1800"))
 LIVE_INTERVAL = int(os.environ.get("LIVE_INTERVAL", "30"))
 TRAIN_INTERVAL = int(os.environ.get("TRAIN_INTERVAL", "10"))  # getTrains ist klein
@@ -647,6 +650,141 @@ def build_verlauf():
     schreib_verlauf(punkte)
 
 
+# ---------------------------------------------------------------- Wächter: Benachrichtigung bei Stromausfall, Sicherung, leeren Kraftwerken, fehlendem Wasser
+# Gemeldet wird nur beim Wechsel (Beginn und Ende einer Störung), nicht bei jeder Abfrage. Die Regeln sind reine Funktionen und lassen sich ohne Spiel testen.
+ENTPRELLEN = {"sicherung": 1, "ausfall": 2, "leer": 3, "wasser": 3}  # so viele Abfragen in Folge, bis eine Störung gilt (und ebenso, bis sie als behoben gilt)
+HANDBETRIEB = {"Biomass Burner"}  # werden von Hand befüllt und sind oft leer: kein Alarm
+
+
+def messung(kreise, kraftwerke, pausiert):
+    """Aus den FRM-Antworten getPower und getGenerators die Störungen dieses Augenblicks: {Schlüssel: Anzahl}. Wird pausiert, gibt es keine."""
+    if pausiert:
+        return None
+    st = {}
+    for c in kreise:
+        kid = str(c.get("CircuitGroupID"))
+        if c.get("FuseTriggered"):
+            st[f"sicherung:{kid}"] = 1
+        if c.get("PowerMaxConsumed", 0) > 0 and c.get("PowerCapacity", 0) <= 0:
+            st[f"ausfall:{kid}"] = 1
+    for g in kraftwerke:
+        name = g.get("Name", "?")
+        if name in HANDBETRIEB or g.get("IsPaused"):
+            continue
+        brennbar = {f["Name"] for f in g.get("AvailableFuel", [])}
+        if brennbar and not any(f.get("Amount", 0) > 0 and f["Name"] in brennbar for f in g.get("FuelInventory", [])):
+            st[f"leer:{name}"] = st.get(f"leer:{name}", 0) + 1
+        zusatz = g.get("Supplement") or {}
+        if zusatz.get("Capacity") and zusatz.get("Amount", 0) <= 0:
+            st[f"wasser:{name}"] = st.get(f"wasser:{name}", 0) + 1
+    return st
+
+
+TEXTE = {
+    "de": {"sicherung": ("Sicherung ausgelöst", "Stromkreis {n}: Die Sicherung ist durchgebrannt."),
+           "ausfall": ("Stromausfall", "Stromkreis {n}: Es kommt kein Strom mehr an."),
+           "leer": ("Kraftwerke ohne Brennstoff", "{n}: {z} ohne Brennstoff."),
+           "wasser": ("Kühlwasser fehlt", "{n}: Bei {z} fehlt das Kühlwasser."),
+           "wieder": "Wieder in Ordnung: {t}", "pausiert": ""},
+    "en": {"sicherung": ("Fuse triggered", "Circuit {n}: the fuse has blown."),
+           "ausfall": ("Power outage", "Circuit {n}: no power is arriving."),
+           "leer": ("Power plants out of fuel", "{n}: {z} out of fuel."),
+           "wasser": ("Cooling water missing", "{n}: cooling water is missing at {z}."),
+           "wieder": "Back to normal: {t}", "pausiert": ""},
+}
+
+
+def text_zu(schluessel, anzahl, wieder=False, sprache=None):
+    sprache = sprache or SPRACHE
+    t = TEXTE["de"] if sprache == "de" else TEXTE["en"]
+    art, name = schluessel.split(":", 1)
+    titel, satz = t[art]
+    z = anzahl if art in ("leer", "wasser") else 1
+    zahl = f"{z} Kraftwerk{'en' if z != 1 else ''}" if art == "wasser" else f"{z} Kraftwerk{'e' if z != 1 else ''}" if sprache == "de" else f"{z} plant{'s' if z != 1 else ''}"
+    if wieder:
+        return t["wieder"].format(t=titel), (f"Stromkreis {name}" if art in ("sicherung", "ausfall") else name) if sprache == "de" else (f"Circuit {name}" if art in ("sicherung", "ausfall") else name)
+    return titel, satz.format(n=name, z=zahl)
+
+
+def pruefe(zustand, st, sprache=None):
+    """Aus dem alten Zustand und der Messung der Störungen den neuen Zustand und die Meldungen [(Titel, Text)] machen.
+    zustand = {"aktiv": {Schlüssel: Anzahl}, "reihe": {Schlüssel: Abfragen in Folge (+ gestört, − in Ordnung)}}. st = None: pausiert, nichts ändert sich."""
+    zustand = {"aktiv": dict((zustand or {}).get("aktiv", {})), "reihe": dict((zustand or {}).get("reihe", {}))}
+    if st is None:
+        return zustand, []
+    meldungen = []
+    for k in sorted(set(st) | set(zustand["aktiv"]) | set(zustand["reihe"])):
+        n = zustand["reihe"].get(k, 0)
+        n = max(n, 0) + 1 if k in st else min(n, 0) - 1
+        grenze = ENTPRELLEN[k.split(":")[0]]
+        if k in st and n >= grenze and k not in zustand["aktiv"]:
+            zustand["aktiv"][k] = st[k]
+            meldungen.append(text_zu(k, st[k], False, sprache))
+        elif k not in st and -n >= grenze and k in zustand["aktiv"]:
+            meldungen.append(text_zu(k, zustand["aktiv"].pop(k), True, sprache))
+        if k in zustand["aktiv"]:
+            if k in st:
+                zustand["aktiv"][k] = st[k]
+            zustand["reihe"][k] = max(-grenze, min(grenze, n))
+        elif k in st:
+            zustand["reihe"][k] = n      # steigt, bis die Störung lange genug da war
+        else:
+            zustand["reihe"].pop(k, None)  # war nie gemeldet und ist wieder weg
+    return zustand, meldungen
+
+
+def webhook_koerper(art, titel, text):
+    """Daten und Kopfzeilen für den Webhook: discord, ntfy oder allgemeines JSON (Home Assistant, eigene Dienste)."""
+    if art == "ntfy":
+        return text.encode(), {"Title": titel.encode("utf-8").decode("latin-1"), "Content-Type": "text/plain; charset=utf-8"}
+    if art == "discord":
+        return json.dumps({"content": f"**{titel}**\n{text}"}).encode(), {"Content-Type": "application/json"}
+    return json.dumps({"title": titel, "message": text, "source": "werkplan"}).encode(), {"Content-Type": "application/json"}
+
+
+def sende(titel, text, url=None, art=None):
+    """Ein Webhook-Aufruf, bei 429 und Netzwerkfehlern mit Wartezeit wiederholt. Die Adresse steht nie in Ausgaben."""
+    url, art = url or WEBHOOK_URL, art or WEBHOOK_ART
+    daten, kopf = webhook_koerper(art, titel, text)
+    for versuch in range(4):
+        try:
+            req = urllib.request.Request(url, data=daten, headers={**kopf, "User-Agent": "werkplan"}, method="POST")
+            with urllib.request.urlopen(req, timeout=15):
+                return True
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500:
+                print(f"wache: Webhook antwortet mit {e.code}", flush=True)
+                return False
+            warte = float(e.headers.get("Retry-After") or 0) if e.code == 429 else 0
+        except Exception as e:
+            print(f"wache: Webhook nicht erreichbar ({type(e).__name__})", flush=True)
+            warte = 0
+        time.sleep(min(warte or 2 ** (versuch + 1), 30))
+    return False
+
+
+def lies_wache():
+    try:
+        with open(f"{CACHE}/wache.json") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def build_wache():
+    s = frm("getSessionInfo")
+    s = s[0] if isinstance(s, list) else s
+    st = messung(frm("getPower"), frm("getGenerators"), bool(s.get("IsPaused")))
+    zustand, meldungen = pruefe(lies_wache(), st)
+    for titel, text in meldungen:
+        threading.Thread(target=sende, args=(titel, text), daemon=True).start()  # ein toter Webhook hält die Abfrage nicht auf
+    if meldungen or zustand != lies_wache():
+        tmp = f"{CACHE}/.wache.json"
+        with open(tmp, "w") as f:
+            json.dump(zustand, f)
+        os.replace(tmp, f"{CACHE}/wache.json")  # überlebt einen Neustart: sonst käme mitten in einer Störung alles noch einmal
+
+
 def loop(fn, interval, name):
     while True:
         try:
@@ -715,5 +853,8 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(build_lager, LAGER_INTERVAL, "lager"), daemon=True).start()
     threading.Thread(target=loop, args=(build_ziele, ZIELE_INTERVAL, "ziele"), daemon=True).start()
     threading.Thread(target=loop, args=(build_rezepte, ZIELE_INTERVAL, "rezepte"), daemon=True).start()
+    if WEBHOOK_URL:
+        print(f"Wächter: Benachrichtigung per {WEBHOOK_ART} an", "eine eingestellte Adresse", flush=True)
+        threading.Thread(target=loop, args=(build_wache, WACHE_INTERVAL, "wache"), daemon=True).start()
     threading.Thread(target=lambda: (time.sleep(20), loop(build_verlauf, VERLAUF_INTERVAL, "verlauf")), daemon=True).start()  # erst, wenn live.json und lager.json da sind
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
