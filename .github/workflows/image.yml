@@ -1,4 +1,5 @@
 # Baut das Container-Image und legt es in die GitHub Container Registry, sobald ein Tag „v…“ gesetzt wird (zum Beispiel v0.5.0).
+# Danach wird der GitHub-Release mit automatisch erzeugten Hinweisen angelegt, falls es ihn noch nicht gibt.
 name: Image
 on:
   push:
@@ -10,7 +11,7 @@ jobs:
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Rechenproben
         run: |
           docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
@@ -38,3 +39,18 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  # eigener Job: schlägt das Image fehl, gibt es keinen Release; ein bereits von Hand angelegter Release bleibt unverändert
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Werkplan $GITHUB_REF_NAME" --latest
