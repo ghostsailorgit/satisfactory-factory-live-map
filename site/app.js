@@ -1410,7 +1410,8 @@ addEventListener('resize', () => { $('#plan-gross').hidden = !breit() || $('#pla
 
 /* ---------------------------------------------------------------- Rezepte: das Rezept einer Maschine und alle anderen Rezepte für dasselbe Produkt */
 const rezeptName = (n) => dt(n).replace(/^(Alternativ|Alternate): /, '');
-let rezeptMaschine = null;
+let rezeptMaschine = null, zeigeGesperrte = false;
+try { zeigeGesperrte = localStorage.getItem('werkplan-gesperrte') === '1'; } catch { /* privat surfen */ }
 function rezeptKarte(r, hier, produkt, anzahl) {
   const k = document.createElement('article');
   k.className = `rz-karte${hier ? ' hier' : ''}${r.frei ? '' : ' gesperrt'}`;
@@ -1478,13 +1479,22 @@ function zeichneRezepte() {
   abschnitt(tr('Dieses Rezept'), [eigene]);
   if (!rezepte) return;
   const wertung = (r) => (r.frei ? (r.alt ? 1 : 0) : 2);
-  const alle = rezepte.rezepte.filter((r) => r.n !== m.r && r.out.some(([n]) => n === produkt) && !['Unpackaging', 'Raw Resource Conversion'].includes(r.k))
+  const andere = rezepte.rezepte.filter((r) => r.n !== m.r && r.out.some(([n]) => n === produkt) && !['Unpackaging', 'Raw Resource Conversion'].includes(r.k))
     .sort((a, b) => wertung(a) - wertung(b) || a.n.localeCompare(b.n));
+  const versteckt = zeigeGesperrte ? 0 : andere.filter((r) => !r.frei).length;
+  const alle = zeigeGesperrte ? andere : andere.filter((r) => r.frei);
   if (alle.length) abschnitt(tr(alle.length === 1 ? 'Das andere Rezept für {0}' : 'Alle anderen Rezepte für {0}', dtm(produkt)), alle);
-  else { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr('Für {0} gibt es kein anderes Rezept.', dt(produkt)); inhalt.append(p); }
+  else { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr('Für {0} gibt es kein anderes freigeschaltetes Rezept.', dt(produkt)); inhalt.append(p); }
+  if (versteckt) { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr(versteckt === 1 ? 'Ein noch gesperrtes Rezept ist ausgeblendet.' : '{0} noch gesperrte Rezepte sind ausgeblendet.', versteckt); inhalt.append(p); }
 }
+function zeigeGesperrteSchalter() { $('#rezept-gesperrt').setAttribute('aria-checked', String(zeigeGesperrte)); }
+$('#rezept-gesperrt').addEventListener('click', () => {
+  zeigeGesperrte = !zeigeGesperrte;
+  try { localStorage.setItem('werkplan-gesperrte', zeigeGesperrte ? '1' : '0'); } catch { /* privat surfen */ }
+  zeigeGesperrteSchalter(); zeichneRezepte();
+});
 function oeffneRezepte(m) {
-  rezeptMaschine = m;
+  rezeptMaschine = m; zeigeGesperrteSchalter();
   $('#rezept-overlay').hidden = false;
   document.body.classList.add('plan-offen');
   zeichneRezepte();
