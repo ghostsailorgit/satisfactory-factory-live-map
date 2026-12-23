@@ -1,0 +1,32 @@
+name: Security audit
+
+# Der Sammler nutzt nur die Python-Standardbibliothek, es gibt also keine Paketliste zu prüfen. Was angreifbar werden kann,
+# ist das Basis-Image (Alpine, Python). Trivy prüft es einmal pro Woche und bei Änderungen an dieser Datei oder am Dockerfile;
+# ein roter Lauf wird dem gemailt, der den Zeitplan zuletzt geändert hat.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/audit.yml
+      - Dockerfile
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Basis-Image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Image bauen
+        run: docker build -t werkplan:audit .
+
+      # nur Lücken mit verfügbarem Fix und nur Betriebssystempakete: npm/pip im Basis-Image laufen nie, und ihre Lücken lassen sich nur über ein neues Basis-Image beheben
+      - name: Bekannte Sicherheitslücken
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --pkg-types os --no-progress werkplan:audit

@@ -1,0 +1,15 @@
+# Versions-Updates für die GitHub Actions und das Basis-Image: Laufzeiten (Node.js in den Actions) und Alpine/Python
+# werden regelmäßig abgekündigt, und sonst meldet das niemand. Der Sammler selbst hat keine Python-Abhängigkeiten.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly

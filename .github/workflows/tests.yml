@@ -1,0 +1,37 @@
+# Rechenproben und Docker-Build bei jedem Pull Request und jedem Push auf main (image.yml läuft nur bei Tags).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Rechenproben
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rechenproben
+        run: |
+          docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
+          docker run --rm -v "$PWD":/w -w /w python:3.13-alpine python tests/wache_test.py
+          sh tests/push_test.sh
+          docker run --rm -v "$PWD":/w -w /w python:3.13-alpine python tests/http_test.py
+
+  image:
+    name: Image baut
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false

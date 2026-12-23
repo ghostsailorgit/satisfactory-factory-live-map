@@ -5,6 +5,8 @@ LABEL org.opencontainers.image.title="Werkplan" \
       org.opencontainers.image.description="Lageplan und Produktionsketten für Satisfactory, Daten aus Ficsit Remote Monitoring" \
       org.opencontainers.image.source="https://github.com/ghostsailorgit/satisfactory-factory-live-map" \
       org.opencontainers.image.licenses="MIT"
+# Sicherheitskorrekturen der Alpine-Pakete, die das Basis-Image noch nicht enthält (wöchentlich von audit.yml geprüft)
+RUN apk upgrade --no-cache
 WORKDIR /srv
 COPY sammler.py /srv/sammler.py
 COPY site /srv/site
