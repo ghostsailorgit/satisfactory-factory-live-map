@@ -47,8 +47,8 @@ export function endprodukte(kette, mitWasser) {
  */
 export function zeichneKette(zielOderListe, kette, produkte, mitWasser, behaelter, h) {
   behaelter.replaceChildren();
-  const ziele = [].concat(zielOderListe), ziel = ziele[0];
-  if (!kette.length || !ziele.length) { el('p', 'hinweis', behaelter, tr('Gerade fließt nichts – keine Maschine meldet Produktion.')); return; }
+  const ziele = [].concat(zielOderListe);
+  if (!ziele.length) { el('p', 'hinweis', behaelter, tr('Gerade fließt nichts – keine Maschine meldet Produktion.')); return; }
   const links = kette.filter(([a, b, v]) => !SENKEN.includes(b) && v > 0 && (mitWasser || a !== 'Water'));
   const drin = vorgaenger(links, ziele);
   const eigene = links.filter(([a, b]) => drin.has(a) && drin.has(b));

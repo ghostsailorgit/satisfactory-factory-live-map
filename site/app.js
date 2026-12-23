@@ -1281,7 +1281,7 @@ function zeichnePlaner() {
     summe.append(`${tr('Neu zu bauen:')} `);
     maschinen.forEach(([m, n], i) => { if (i) summe.append(i === maschinen.length - 1 ? ` ${tr('und')} ` : ', '); summe.append(fett(stueckzahl(n, m))); });
     summe.append(` ${tr('(bei 100 % Takt).')}`);
-  } else summe.append(tr('Es muss nichts gebaut werden: Die freie Kapazität der Fabrik reicht.'));
+  } else if (!e.zeilen.some((z) => z.gesperrt)) summe.append(tr('Es muss nichts gebaut werden: Die freie Kapazität der Fabrik reicht.'));
   const fehlend = e.roh.filter((r) => r.fehlt > 0.05 && !r.hand);
   if (fehlend.length) {
     summe.append(` ${tr('Rohstoffe fehlen:')} `);
