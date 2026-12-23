@@ -214,6 +214,10 @@ So unterscheidet sich der Werkplan davon:
 - schont den Spielserver
 - keine Grafiken aus dem Spiel
 
+## Unterstützen
+
+Der Werkplan ist kostenlos und bleibt es. Wer die Weiterentwicklung unterstützen möchte, kann das über [GitHub Sponsors](https://github.com/sponsors/ghostsailorgit) oder mit einem Trinkgeld auf [Ko-fi](https://ko-fi.com/ghostsailorgit) tun – vielen Dank!
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Die Schrift Barlow steht unter der SIL Open Font License (`site/fonts/OFL.txt`).
