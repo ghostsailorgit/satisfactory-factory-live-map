@@ -14,7 +14,7 @@ Veröffentlicht, siehe [Release v0.2.0](https://github.com/ghostsailorgit/satisf
 
 ## v0.3.0: Verlauf
 
-In Arbeit auf `main`: Verlauf von Strom, Produktion und Brennstoff, Vorwarnung, wann Kraftwerke leer laufen. Offen sind die Tests mit echten Zügen und im Einzelspieler.
+Veröffentlicht als v0.3.0: Verlauf von Strom, Produktion und Brennstoff, Vorwarnung, wann Kraftwerke leer laufen. Offen sind die Tests mit echten Zügen und im Einzelspieler.
 
 Bisher zeigt der Werkplan nur den Augenblick. Viele Fragen brauchen aber den Verlauf: Lief die Fabrik heute Nacht durch? Seit wann fehlt Eisen?
 
@@ -23,7 +23,7 @@ Bisher zeigt der Werkplan nur den Augenblick. Viele Fragen brauchen aber den Ver
 - **Züge mit echten Fahrten** prüfen und nachschärfen. Bisher fehlen Testdaten, weil im Spielstand noch kein Zug fährt.
 - **Einzelspieler** selbst ausprobieren und das README danach anpassen.
 
-## v0.4.0: Planen (umgesetzt im Zweig `v0.4`, noch nicht veröffentlicht)
+## v0.4.0: Planen (veröffentlicht als v0.4.0)
 
 - **„Was brauche ich für …?“:** Man gibt eine Menge pro Minute vor, zum Beispiel 10 modulare Rahmen, und die Kette rechnet rückwärts, wie viele Maschinen und Rohstoffe dafür noch fehlen. Grundlage sind die eigenen Rezepte der Fabrik.
 - **Meilensteine als Ziel:** Ein Klick auf einen offenen Meilenstein zeigt die Ketten für alle Teile, die noch fehlen.

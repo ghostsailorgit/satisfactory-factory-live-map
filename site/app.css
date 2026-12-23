@@ -477,3 +477,27 @@ body.plan-offen { overflow: hidden; }
 
 .kette-linien path.abseits { opacity: .08; }
 .kk-zeile.strom { color: var(--strom); }
+
+/* Rezeptübersicht */
+#rezept-overlay[hidden] { display: none; }
+.rz-inhalt { flex: 1; overflow: auto; padding: 8px 24px 24px; }
+.rz-inhalt h2 { margin: 22px 0 10px; font-size: 20px; }
+.rz-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.rz-karte { padding: 14px 16px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); }
+.rz-karte.hier { border-color: var(--ficsit); }
+.rz-karte.gesperrt { border-style: dashed; }
+.rz-karte header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 10px; }
+.rz-karte h3 { margin: 0; font: 600 18px "Barlow Condensed", sans-serif; }
+.rz-marke { font-size: 12px; color: var(--leise); }
+.rz-marke.hier { color: var(--ficsit); }
+.rz-fluss { display: flex; flex-direction: column; gap: 8px; }
+.rz-fluss ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rz-fluss li { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.rz-fluss li img { width: 24px; height: 24px; flex: none; }
+.rz-fluss li b { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.rz-fluss li.ziel span { color: var(--ficsit); }
+.rz-masch { align-self: stretch; padding: 3px 10px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); color: var(--leise); font-size: 13px; text-align: center; letter-spacing: .02em; }
+.rz-stueck, .rz-sperre { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--leise); }
+.rz-sperre { color: var(--warn); }
+#tipp .tipp-hinweis { display: block; margin-top: 4px; font-size: 12px; }
+@media (max-width: 700px) { .rz-liste { grid-template-columns: 1fr; } .rz-inhalt { padding: 8px 14px 20px; } .plan-gross-kopf { flex-wrap: wrap; } }

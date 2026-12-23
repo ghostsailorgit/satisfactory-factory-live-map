@@ -332,10 +332,13 @@ function unterDemFinger(x, y, fallback) {
   }
   return fallback;
 }
+let letzterTipp = null; // Maschine, auf die der Finger zuletzt getippt hat: ein zweiter Tipp öffnet die Rezepte
 svg.addEventListener('pointerup', (e) => {
   if (antippen && zeiger.size === 1 && performance.now() - antippen.t < 600) {
     const target = e.pointerType === 'mouse' ? antippen.target : unterDemFinger(e.clientX, e.clientY, antippen.target);
-    tippZeigen({ target, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
+    const idx = target?.dataset?.i;
+    if (idx != null && geo.machines[+idx]?.r && (e.pointerType === 'mouse' || letzterTipp === idx)) { letzterTipp = null; $('#tipp').hidden = true; oeffneRezepte(geo.machines[+idx]); }
+    else { letzterTipp = e.pointerType === 'mouse' ? null : idx ?? null; tippZeigen({ target, clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType }); }
   }
   antippen = null;
   los(e);
@@ -433,7 +436,8 @@ function tippZeigen(e) {
     titel = m.r ? `${dt(m.n)}: ${dt(m.r)}` : dt(m.n);
     text = `${zustandText(zustandVon(m))}${pc != null && m.r ? ` (${fmt(pc)} %)` : ''}` +
       (m.out.length ? `<br>${m.out.map((o) => `${esc(dtm(o))}: ${tr('bis {0}/min', fmt(m.max[o], 1))}`).join('<br>')}` : '') +
-      (m.in.length ? `<br><span>${tr('aus {0}', m.in.map((x) => esc(dtm(x))).join(', '))}</span>` : '');
+      (m.in.length ? `<br><span>${tr('aus {0}', m.in.map((x) => `${fmtP(m.inMax?.[x] || 0)} ${esc(dtm(x))}`).join(', '))}</span>` : '') +
+      (m.r ? `<br><span class="tipp-hinweis">${e.pointerType === 'mouse' || !e.pointerType ? tr('Klicken zeigt alle Rezepte.') : tr('Nochmal tippen zeigt alle Rezepte.')}</span>` : '');
   } else if (t.dataset?.k != null) {
     const k = lager.kisten[+t.dataset.k];
     titel = dt(k.n);
@@ -1404,6 +1408,97 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('#p
 for (const f of ['#plan-item', '#plan-menge']) $(f).addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); oeffnePlanUebersicht(); } });
 addEventListener('resize', () => { $('#plan-gross').hidden = !breit() || $('#plan-ergebnis').hidden; if (!$('#plan-overlay').hidden) { if (breit()) zeichnePlanUebersicht(); else schliessePlanUebersicht(); } });
 
+/* ---------------------------------------------------------------- Rezepte: das Rezept einer Maschine und alle anderen Rezepte für dasselbe Produkt */
+const rezeptName = (n) => dt(n).replace(/^(Alternativ|Alternate): /, '');
+let rezeptMaschine = null;
+function rezeptKarte(r, hier, produkt, anzahl) {
+  const k = document.createElement('article');
+  k.className = `rz-karte${hier ? ' hier' : ''}${r.frei ? '' : ' gesperrt'}`;
+  const kopf = document.createElement('header');
+  const name = document.createElement('h3');
+  name.textContent = rezeptName(r.n);
+  kopf.append(name);
+  const marke = (text, klasse = '') => { const m = document.createElement('span'); m.className = `rz-marke ${klasse}`; m.textContent = text; kopf.append(m); };
+  marke(r.alt ? tr('Alternativrezept') : tr('Standardrezept'));
+  if (hier) marke(tr('hier im Einsatz'), 'hier');
+  if (anzahl) marke(tr(anzahl === 1 ? '1 Maschine nutzt es' : '{0} Maschinen nutzen es', anzahl));
+  k.append(kopf);
+  const posten = (liste) => {
+    const ul = document.createElement('ul');
+    for (const [n, v] of liste) {
+      const li = document.createElement('li'), i = iconImg(n);
+      if (i) li.append(i);
+      const t = document.createElement('span'); t.textContent = dtm(n); li.append(t);
+      const b = document.createElement('b'); b.textContent = `${fmtP(v)} / min`; li.append(b);
+      if (n === produkt) li.classList.add('ziel');
+      ul.append(li);
+    }
+    return ul;
+  };
+  const fluss = document.createElement('div');
+  fluss.className = 'rz-fluss';
+  const mitte = document.createElement('div');
+  mitte.className = 'rz-masch'; mitte.textContent = dt(r.m);
+  fluss.append(posten(r.in), mitte, posten(r.out));
+  k.append(fluss);
+  // Je Stück: Vergleich der Rezepte, ohne im Kopf zu rechnen
+  const aus = r.out.find(([n]) => n === produkt)?.[1];
+  if (aus) {
+    const p = document.createElement('p'); p.className = 'rz-stueck';
+    p.textContent = tr('Für 1 {0}: {1}.', dt(produkt), aufzaehlung(r.in.map(([n, v]) => `${fmtP(v / aus)} ${dtm(n)}`)));
+    k.append(p);
+  }
+  if (!r.frei) {
+    const p = document.createElement('p'); p.className = 'rz-sperre';
+    const von = r.von;
+    p.textContent = von && (von.t === 'Alternate' || von.t === 'Hard Drive') ? tr('Noch gesperrt: Es wird über eine Festplatte im M.A.M. freigeschaltet.') : von?.n ? tr('Noch gesperrt: „{0}“ ({1}{2}) schaltet es frei.', dt(von.n), tr(PLAN_ART[von.t] || von.t), von.t === 'Milestone' && von.stufe != null ? `, ${tr('Stufe {0}', von.stufe)}` : '') : tr('Noch gesperrt.');
+    k.append(p);
+  }
+  return k;
+}
+function zeichneRezepte() {
+  const m = rezeptMaschine;
+  if (!m) return;
+  const produkt = m.out[0] || m.n, inhalt = $('#rezept-inhalt');
+  inhalt.replaceChildren();
+  $('#rezept-titel').textContent = tr('Rezepte für {0}', dtm(produkt));
+  const nutzer = geo.machines.filter((x) => x.r === m.r);
+  const pc = live?.eff[key(m.x, m.y)];
+  $('#rezept-sub').textContent = `${tr('{0} mit diesem Rezept in der Fabrik', stueckzahl(nutzer.length, m.n))}. ${tr('Diese hier')} ${zustandText(zustandVon(m))}${pc != null ? ` (${fmt(pc)} %)` : ''}.`;
+  const eigene = rezepte?.rezepte.find((r) => r.n === m.r) || { // ohne Rezeptliste: das Rezept aus den Maschinendaten
+    n: m.r, m: m.n, alt: /^Alternat/.test(m.r), frei: true, in: m.in.map((i) => [i, m.inMax?.[i] || 0]), out: m.out.map((o) => [o, m.max?.[o] || 0]) };
+  const zaehler = {};
+  for (const x of geo.machines) if (x.r) zaehler[x.r] = (zaehler[x.r] || 0) + 1;
+  const abschnitt = (titel, liste) => {
+    const h = document.createElement('h2'); h.textContent = titel;
+    const box = document.createElement('div'); box.className = 'rz-liste';
+    for (const r of liste) box.append(rezeptKarte(r, r.n === m.r, produkt, zaehler[r.n] || 0));
+    inhalt.append(h, box);
+  };
+  abschnitt(tr('Dieses Rezept'), [eigene]);
+  if (!rezepte) return;
+  const wertung = (r) => (r.frei ? (r.alt ? 1 : 0) : 2);
+  const alle = rezepte.rezepte.filter((r) => r.n !== m.r && r.out.some(([n]) => n === produkt) && !['Unpackaging', 'Raw Resource Conversion'].includes(r.k))
+    .sort((a, b) => wertung(a) - wertung(b) || a.n.localeCompare(b.n));
+  if (alle.length) abschnitt(tr(alle.length === 1 ? 'Das andere Rezept für {0}' : 'Alle anderen Rezepte für {0}', dtm(produkt)), alle);
+  else { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr('Für {0} gibt es kein anderes Rezept.', dt(produkt)); inhalt.append(p); }
+}
+function oeffneRezepte(m) {
+  rezeptMaschine = m;
+  $('#rezept-overlay').hidden = false;
+  document.body.classList.add('plan-offen');
+  zeichneRezepte();
+  $('#rezept-zu').focus();
+}
+function schliesseRezepte() {
+  if ($('#rezept-overlay').hidden) return;
+  $('#rezept-overlay').hidden = true; rezeptMaschine = null;
+  if ($('#plan-overlay').hidden) document.body.classList.remove('plan-offen');
+}
+$('#rezept-zu').addEventListener('click', schliesseRezepte);
+$('#rezept-overlay').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) schliesseRezepte(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('#rezept-overlay').hidden) { ev.stopPropagation(); schliesseRezepte(); } }, true);
+
 function planAusFormular() {
   const text = $('#plan-item').value, menge = parseFloat($('#plan-menge').value.replace(',', '.'));
   const item = planName(text), fehler = $('#plan-fehler');
@@ -1451,7 +1546,7 @@ async function ladeRezepte() {
   try {
     rezepte = await lade('rezepte.json');
     planNamen = [...new Set(rezepte.rezepte.flatMap((r) => r.out.map(([n]) => n)))];
-    fuellePlanVorschlaege(); uebernehmePlan(); zeichnePlaner();
+    fuellePlanVorschlaege(); uebernehmePlan(); zeichnePlaner(); if (rezeptMaschine) zeichneRezepte();
     if (geo) { if (live) engpaesse(); zeichneZiele(); } // Hinweise und Knöpfe, die erst mit den Rezepten möglich sind
   } catch { /* Datei kommt nach dem ersten Abruf */ }
 }
