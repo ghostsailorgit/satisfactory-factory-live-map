@@ -390,7 +390,7 @@ function fluss() {
   $('#wasser').hidden = !wasserWirkt;
   $('#wasser').setAttribute('aria-checked', String(mitWasser));
   // Eine Kette oder, bei „Alles“, alle Endprodukte zusammen: dieselben Karten, nur mehr davon
-  zeichneKette(alles ? ende.map((e) => e.n) : gewaehlteKette, kette, live.products, mitWasser, $('#ketten'), {
+  zeichneKette(alles ? [...ende.map((e) => e.n), ...(mitWasser && kette.some(([x, y]) => x === 'Water' && y === 'Kraftwerke') ? ['Water'] : [])] : gewaehlteKette, kette, live.products, mitWasser, $('#ketten'), {
     dt, dtm, fmt, iconUrl, maschinenText, mangel: kettenMangel,
     aufKarte: (n) => { $('[data-ansicht=karte]').click(); zeigeImPlan(n); },
   });

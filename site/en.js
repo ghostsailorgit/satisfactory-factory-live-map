@@ -101,6 +101,7 @@ export const EN = {
   "Im Plan (entfernen)": "In plan (remove)",
   "Zum Plan hinzufügen": "Add to plan",
   "Höchstens drei Meilensteine gleichzeitig": "At most three milestones at a time",
+  "{0} / min in Kraftwerke": "{0} / min into power plants",
   "weiterer Engpass": "more bottleneck",
   "weitere Engpässe": "more bottlenecks",
   "für {0}": "for {0}",

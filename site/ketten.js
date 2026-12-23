@@ -89,6 +89,8 @@ export function zeichneKette(zielOderListe, kette, produkte, mitWasser, behaelte
       el('small', '', z, ` ${einheit(n) ? `${einheit(n)} ` : ''}/ min`);
       const m = h.maschinenText(n);
       if (m) el('span', 'kk-zeile', k, m);
+      const strom = kette.find(([x, y]) => x === n && y === 'Kraftwerke')?.[2] || 0; // Brennstoff und Kühlwasser, die in Kraftwerke gehen
+      if (strom > 0.05) el('span', 'kk-zeile strom', k, tr('{0} / min in Kraftwerke', menge(n, strom)));
       if (fehlt) el('span', 'kk-zeile fehlt', k, tr('{0} / min fehlen', menge(n, fehlt)));
       if (ziele.includes(n)) {
         const lager = kette.find(([a, b]) => a === n && b === 'Lager und Überschuss')?.[2] || 0;

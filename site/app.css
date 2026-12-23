@@ -476,3 +476,4 @@ body.plan-offen { overflow: hidden; }
 .mehr:disabled:hover { text-decoration: none; }
 
 .kette-linien path.abseits { opacity: .08; }
+.kk-zeile.strom { color: var(--strom); }
