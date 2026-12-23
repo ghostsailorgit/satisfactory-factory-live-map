@@ -1,6 +1,6 @@
 # Werkplan als fertiges Image: Sammler und Seite sind eingebaut, nichts muss eingebunden werden.
 # Nur Python-Standardbibliothek, daher ein sehr kleines Image.
-FROM python:3.13-alpine
+FROM python:3.15-alpine
 LABEL org.opencontainers.image.title="Werkplan" \
       org.opencontainers.image.description="Lageplan und Produktionsketten für Satisfactory, Daten aus Ficsit Remote Monitoring" \
       org.opencontainers.image.source="https://github.com/ghostsailorgit/satisfactory-factory-live-map" \
