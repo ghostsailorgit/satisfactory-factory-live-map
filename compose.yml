@@ -2,7 +2,7 @@
 # Einstellungen in .env (Vorlage: .env.example). Start: docker compose up -d
 services:
   werkplan:
-    image: python:3.13-alpine
+    image: python:3.15-alpine
     restart: unless-stopped
     user: "1000:1000"
     read_only: true

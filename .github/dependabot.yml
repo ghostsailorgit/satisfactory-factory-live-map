@@ -13,3 +13,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # compose.yml startet den Sammler direkt aus dem Python-Image (ohne Dockerfile)
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
