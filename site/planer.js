@@ -171,3 +171,25 @@ export function vorkommenFuer(nodes, typ, fehlt, hub) {
   for (const v of frei) { if (rate >= fehlt - EPS) break; liste.push(v); rate += v.rate; }
   return { liste, gedeckt: rate >= fehlt - EPS, rate, naechstes: frei[0].ab };
 }
+
+/**
+ * Rohstoffe, die 1 Stück des Produkts nach Rezept `r` kostet (Menge je Rohstoff, Wasser nicht eingerechnet).
+ * Die Vorprodukte werden bei allen Rezepten gleich gewählt, damit der Vergleich fair bleibt.
+ * Nebenprodukte werden nicht gutgeschrieben.
+ * @returns {{je: Object<string, number>, gesamt: number}|null}  null, wenn es nicht ganz bis zu Rohstoffen geht (gesperrte Vorstufe)
+ */
+export function rohkosten(rezepte, r, produkt, roh, genutzt = {}) {
+  const aus = r.out.find(([n]) => n === produkt)?.[1];
+  if (!aus) return null;
+  const je = {};
+  for (const [i, v] of r.in) {
+    const pro = v / aus;
+    if (roh.has(i)) { je[i] = (je[i] || 0) + pro; continue; }
+    const e = plane({ rezepte, roh, genutzt, ziele: [{ item: i, menge: pro }] });
+    if (e.zeilen.some((z) => z.gesperrt)) return null;
+    for (const b of e.roh) if (!b.hand) je[b.item] = (je[b.item] || 0) + b.bedarf;
+  }
+  let gesamt = 0;
+  for (const [n, v] of Object.entries(je)) if (n !== 'Water') gesamt += v;
+  return { je, gesamt };
+}

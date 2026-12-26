@@ -497,7 +497,9 @@ body.plan-offen { overflow: hidden; }
 .rz-fluss li b { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .rz-fluss li.ziel span { color: var(--ficsit); }
 .rz-masch { align-self: stretch; padding: 3px 10px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); color: var(--leise); font-size: 13px; text-align: center; letter-spacing: .02em; }
-.rz-stueck, .rz-sperre { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--leise); }
+.rz-stueck, .rz-roh, .rz-sperre { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--leise); }
 .rz-sperre { color: var(--warn); }
+.rz-roh .spart { color: var(--gut); }
+.rz-roh .mehr-roh { color: var(--warn); }
 #tipp .tipp-hinweis { display: block; margin-top: 4px; font-size: 12px; }
 @media (max-width: 700px) { .rz-liste { grid-template-columns: 1fr; } .rz-inhalt { padding: 8px 14px 20px; } .plan-gross-kopf { flex-wrap: wrap; } }

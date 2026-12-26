@@ -1,7 +1,7 @@
 // Rechenproben für den Planer. Start: docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { plane, bilanz, freiKapazitaet, genutzteRezepte, kandidaten, alternativRezept, strombedarf, vorkommenFuer } from '../site/planer.js';
+import { plane, bilanz, freiKapazitaet, genutzteRezepte, kandidaten, alternativRezept, strombedarf, vorkommenFuer, rohkosten } from '../site/planer.js';
 
 const { rezepte } = JSON.parse(readFileSync(new URL('./fixtures/rezepte.json', import.meta.url)));
 // Nur freigeschaltete Standardrezepte: so ist das Ergebnis unabhängig vom Spielstand
@@ -89,6 +89,17 @@ nahe(b.bedarf.Water, 20, 'Kühlwasser zählt mit'); assert.equal(genutzteRezepte
   assert.ok(!vorkommenFuer(nodes, 'Iron Ore', 2000, { x: 0, y: 0 }).gedeckt, 'reicht nicht');
   assert.equal(vorkommenFuer(nodes, 'Coal', 10, { x: 0, y: 0 }), null, 'kein freies Vorkommen');
   nahe(vorkommenFuer([{ t: 'Crude Oil', p: 'Normal', x: 0, y: 0, e: false }], 'Crude Oil', 100, { x: 0, y: 0 }).rate, 120, 'Öl 120 m³');
+}
+
+// Rohstoffkosten je Rezept
+{
+  const roh = new Set(['Iron Ore', 'Copper Ore', 'Limestone', 'Coal', 'Water', 'Crude Oil']);
+  const standard = rezepte.find((r) => r.n === 'Iron Ingot'), pure = rezepte.find((r) => r.n === 'Alternate: Pure Iron Ingot');
+  const a = rohkosten(rezepte, standard, 'Iron Ingot', roh), b = rohkosten(rezepte, pure, 'Iron Ingot', roh);
+  nahe(a.gesamt, 1, 'Standard: 1 Erz je Barren'); nahe(b.gesamt, 35 / 65, 'Pure Iron Ingot spart Erz'); assert.ok(b.je.Water > 0, 'Wasser wird aufgeführt, zählt aber nicht');
+  const rod = rezepte.find((r) => r.n === 'Iron Rod');
+  nahe(rohkosten(rezepte, rod, 'Iron Rod', roh).gesamt, 1, 'Vorprodukte werden zu Rohstoffen aufgelöst');
+  assert.equal(rohkosten(rezepte, standard, 'Copper Ingot', roh), null, 'Produkt nicht im Rezept');
 }
 
 console.log('Alle Rechenproben bestanden.');

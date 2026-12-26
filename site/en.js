@@ -327,4 +327,9 @@ export const EN = {
   "Alle {0} freien Vorkommen zusammen schaffen nur {1} / min, das nächste {2} m vom HUB.": "All {0} free nodes together only yield {1} / min, the nearest {2} m from the HUB.",
   "Es gibt kein freies Vorkommen mehr.": "There is no free node left.",
   "Freie Vorkommen im Plan zeigen": "Show free nodes in the plan",
+  "Rohstoffe für 1 {0}: {1}.": "Raw materials for 1 {0}: {1}.",
+  "keine": "none",
+  "{0} % weniger als hier": "{0} % less than here",
+  "{0} % mehr als hier": "{0} % more than here",
+  "Tipp: „{0}“ spart {1} % Rohstoffe gegenüber dem Rezept hier (Wasser nicht eingerechnet, Nebenprodukte nicht gutgeschrieben).": "Tip: “{0}” saves {1} % raw materials compared with the recipe here (water not counted, by-products not credited).",
 };

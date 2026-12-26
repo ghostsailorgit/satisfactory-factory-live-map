@@ -92,6 +92,7 @@ def lauf(browser, breite):
             seite.mouse.click(*pos); seite.wait_for_timeout(400)
             pruefe("Rezeptübersicht öffnet", seite.locator("#rezept-overlay").is_visible())
             pruefe("Rezeptübersicht zeigt das eigene Rezept", seite.locator(".rz-karte.hier").count() == 1)
+            pruefe("Rezeptübersicht nennt Rohstoffkosten", seite.locator(".rz-roh").count() >= 1)
             ohne = seite.locator(".rz-karte.gesperrt").count()
             pruefe("Gesperrte Rezepte sind standardmäßig aus", ohne == 0)
             seite.click("#rezept-gesperrt"); seite.wait_for_timeout(200)

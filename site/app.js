@@ -1,7 +1,7 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
-import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE, strombedarf, vorkommenFuer } from './planer.js';
+import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE, rohkosten, strombedarf, vorkommenFuer } from './planer.js';
 import { startePush } from './push.js';
 import { zeichneVerlauf, minilinie, trend } from './verlauf.js';
 
@@ -1434,7 +1434,7 @@ addEventListener('resize', () => { $('#plan-gross').hidden = !breit() || $('#pla
 const rezeptName = (n) => dt(n).replace(/^(Alternativ|Alternate): /, '');
 let rezeptMaschine = null, zeigeGesperrte = false;
 try { zeigeGesperrte = localStorage.getItem('werkplan-gesperrte') === '1'; } catch { /* privat surfen */ }
-function rezeptKarte(r, hier, produkt, anzahl) {
+function rezeptKarte(r, hier, produkt, anzahl, kosten, basis) {
   const k = document.createElement('article');
   k.className = `rz-karte${hier ? ' hier' : ''}${r.frei ? '' : ' gesperrt'}`;
   const kopf = document.createElement('header');
@@ -1471,6 +1471,20 @@ function rezeptKarte(r, hier, produkt, anzahl) {
     p.textContent = tr('Für 1 {0}: {1}.', dt(produkt), aufzaehlung(r.in.map(([n, v]) => `${fmtP(v / aus)} ${dtm(n)}`)));
     k.append(p);
   }
+  if (kosten) {
+    const p = document.createElement('p'); p.className = 'rz-roh';
+    const roh = Object.entries(kosten.je).filter(([n]) => n !== 'Water').map(([n, v]) => `${fmt(v, 2)} ${dtm(n)}`);
+    p.textContent = tr('Rohstoffe für 1 {0}: {1}.', dt(produkt), roh.length ? aufzaehlung(roh) : tr('keine'));
+    if (basis && !hier && basis.gesamt > 0) {
+      const d = Math.round((kosten.gesamt / basis.gesamt - 1) * 100);
+      if (Math.abs(d) >= 1) {
+        const m = document.createElement('b'); m.className = d < 0 ? 'spart' : 'mehr-roh';
+        m.textContent = d < 0 ? tr('{0} % weniger als hier', -d) : tr('{0} % mehr als hier', d);
+        p.append(' ', m);
+      }
+    }
+    k.append(p);
+  }
   if (!r.frei) {
     const p = document.createElement('p'); p.className = 'rz-sperre';
     const von = r.von;
@@ -1492,10 +1506,13 @@ function zeichneRezepte() {
     n: m.r, m: m.n, alt: /^Alternat/.test(m.r), frei: true, in: m.in.map((i) => [i, m.inMax?.[i] || 0]), out: m.out.map((o) => [o, m.max?.[o] || 0]) };
   const zaehler = {};
   for (const x of geo.machines) if (x.r) zaehler[x.r] = (zaehler[x.r] || 0) + 1;
+  const g = rezepte ? planGrundlage() : null;
+  const kostenVon = (r) => (g ? rohkosten(rezepte.rezepte, r, produkt, g.roh, g.genutzt) : null);
+  const basis = kostenVon(eigene);
   const abschnitt = (titel, liste) => {
     const h = document.createElement('h2'); h.textContent = titel;
     const box = document.createElement('div'); box.className = 'rz-liste';
-    for (const r of liste) box.append(rezeptKarte(r, r.n === m.r, produkt, zaehler[r.n] || 0));
+    for (const r of liste) box.append(rezeptKarte(r, r.n === m.r, produkt, zaehler[r.n] || 0, kostenVon(r), basis));
     inhalt.append(h, box);
   };
   abschnitt(tr('Dieses Rezept'), [eigene]);
@@ -1505,6 +1522,14 @@ function zeichneRezepte() {
     .sort((a, b) => wertung(a) - wertung(b) || a.n.localeCompare(b.n));
   const versteckt = zeigeGesperrte ? 0 : andere.filter((r) => !r.frei).length;
   const alle = zeigeGesperrte ? andere : andere.filter((r) => r.frei);
+  // Empfehlung: das freigeschaltete Rezept, das am meisten Rohstoffe spart (ab 5 %)
+  const beste = basis && basis.gesamt > 0 ? andere.filter((r) => r.frei).map((r) => ({ r, k: kostenVon(r) })).filter((x) => x.k)
+    .sort((a, b) => a.k.gesamt - b.k.gesamt)[0] : null;
+  if (beste && beste.k.gesamt < basis.gesamt * 0.95) {
+    const p = document.createElement('p'); p.className = 'hinweis empfehlung';
+    p.textContent = tr('Tipp: „{0}“ spart {1} % Rohstoffe gegenüber dem Rezept hier (Wasser nicht eingerechnet, Nebenprodukte nicht gutgeschrieben).', rezeptName(beste.r.n), Math.round((1 - beste.k.gesamt / basis.gesamt) * 100));
+    inhalt.prepend(p);
+  }
   if (alle.length) abschnitt(tr(alle.length === 1 ? 'Das andere Rezept für {0}' : 'Alle anderen Rezepte für {0}', dtm(produkt)), alle);
   else { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr('Für {0} gibt es kein anderes freigeschaltetes Rezept.', dt(produkt)); inhalt.append(p); }
   if (versteckt) { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr(versteckt === 1 ? 'Ein noch gesperrtes Rezept ist ausgeblendet.' : '{0} noch gesperrte Rezepte sind ausgeblendet.', versteckt); inhalt.append(p); }
