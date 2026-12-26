@@ -141,3 +141,33 @@ export function plane({ rezepte, frei = {}, roh = new Set(), genutzt = {}, ziele
   }
   return { zeilen, roh: blaetter, maschinen, neben };
 }
+
+/** Leistungsaufnahme je Maschine bei 100 % Takt in MW (Satisfactory 1.x; Teilchenbeschleuniger und Quantenkodierer schwanken, hier der Mittelwert) */
+export const MASCHINEN_MW = { Smelter: 4, Constructor: 4, Assembler: 15, Foundry: 16, Refinery: 30, Packager: 10, Manufacturer: 55, Blender: 75, 'Particle Accelerator': 500, Converter: 400, 'Quantum Encoder': 1000 };
+
+/** Strombedarf in MW für gerundete Maschinenzahlen { Maschine: Anzahl } */
+export function strombedarf(proTyp) {
+  let mw = 0;
+  for (const [m, n] of Object.entries(proTyp)) mw += (MASCHINEN_MW[m] || 0) * n;
+  return mw;
+}
+
+const REIN = { Impure: 0.5, Normal: 1, Pure: 2 };
+/** Förderleistung je Vorkommen und Minute: Miner Mk.3 240, Ölpumpe 120 m³, Fracking-Teil bleibt außen vor */
+const GRUNDRATE = { 'Crude Oil': 120 };
+export const MINER_MK3 = 240;
+
+/**
+ * Welche freien Vorkommen decken `fehlt` pro Minute? Nächste zuerst (Abstand zum HUB), so viele wie nötig.
+ * @param {object[]} nodes  geo.nodes ({ t, p, x, y, e })
+ * @returns {{liste: object[], gedeckt: boolean, rate: number, naechstes: number}|null}
+ */
+export function vorkommenFuer(nodes, typ, fehlt, hub) {
+  const frei = nodes.map((n, i) => ({ ...n, i })).filter((n) => n.t === typ && !n.e && REIN[n.p])
+    .map((n) => ({ i: n.i, p: n.p, ab: Math.hypot(n.x - hub.x, n.y - hub.y), rate: (GRUNDRATE[typ] || MINER_MK3) * REIN[n.p] }))
+    .sort((a, b) => a.ab - b.ab);
+  if (!frei.length) return null;
+  const liste = []; let rate = 0;
+  for (const v of frei) { if (rate >= fehlt - EPS) break; liste.push(v); rate += v.rate; }
+  return { liste, gedeckt: rate >= fehlt - EPS, rate, naechstes: frei[0].ab };
+}

@@ -320,4 +320,11 @@ export const EN = {
   "Einen Moment, die letzte Testnachricht ist gerade erst raus.": "One moment, the last test message was only just sent.",
   "Testnachricht ist unterwegs.": "Test message is on its way.",
   "Die Testnachricht ging nicht raus.": "The test message could not be sent.",
+  "Strom:": "Power:",
+  "{0} MW": "{0} MW",
+  "Etwa {0} Wasserpumpen (je 120 m³ / min).": "About {0} water extractors (120 m³ / min each).",
+  "Freie Vorkommen: {0} reichen (davon {1} rein), das nächste {2} m vom HUB.": "Free nodes: {0} are enough ({1} of them pure), the nearest {2} m from the HUB.",
+  "Alle {0} freien Vorkommen zusammen schaffen nur {1} / min, das nächste {2} m vom HUB.": "All {0} free nodes together only yield {1} / min, the nearest {2} m from the HUB.",
+  "Es gibt kein freies Vorkommen mehr.": "There is no free node left.",
+  "Freie Vorkommen im Plan zeigen": "Show free nodes in the plan",
 };

@@ -1,7 +1,7 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
-import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE } from './planer.js';
+import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE, strombedarf, vorkommenFuer } from './planer.js';
 import { startePush } from './push.js';
 import { zeichneVerlauf, minilinie, trend } from './verlauf.js';
 
@@ -1285,6 +1285,8 @@ function zeichnePlaner() {
     summe.append(`${tr('Neu zu bauen:')} `);
     maschinen.forEach(([m, n], i) => { if (i) summe.append(i === maschinen.length - 1 ? ` ${tr('und')} ` : ', '); summe.append(fett(stueckzahl(n, m))); });
     summe.append(` ${tr('(bei 100 % Takt).')}`);
+    const mw = strombedarf(Object.fromEntries(maschinen));
+    if (mw > 0) { summe.append(` ${tr('Strom:')} `, fett(`${tr('{0} MW', fmt(mw))}`), '.'); }
   } else if (!e.zeilen.some((z) => z.gesperrt)) summe.append(tr('Es muss nichts gebaut werden: Die freie Kapazität der Fabrik reicht.'));
   const fehlend = e.roh.filter((r) => r.fehlt > 0.05 && !r.hand);
   if (fehlend.length) {
@@ -1341,11 +1343,18 @@ function zeichnePlaner() {
     if (ico) b.firstChild.prepend(ico);
     b.lastChild.textContent = `${fmtP(r.bedarf)} / min`;
     b.title = tr('{0} im Plan zeigen', dtm(r.item));
-    b.addEventListener('click', () => { $('#suche').value = dtm(r.item); suche(true); });
+    const vk = r.fehlt > 0.05 && !r.hand ? vorkommenFuer(geo.nodes, r.item, r.fehlt, geo.hub || { x: 0, y: 0 }) : null;
+    b.addEventListener('click', () => { if (vk) { leereSuche(); markiereAlles({ vorkommen: vk.liste.map((v) => v.i) }); } else { $('#suche').value = dtm(r.item); suche(true); } });
+    if (vk) b.title = tr('Freie Vorkommen im Plan zeigen');
     p.className = 'engpass-detail';
     p.textContent = r.hand ? tr('Wird nirgends hergestellt: kommt von Hand oder aus dem Lager.')
       : r.fehlt > 0.05 ? tr('{0}{1} / min fehlen: mehr fördern.', r.ausFrei > 0.05 ? tr('{0} / min sind frei, ', fmtP(r.ausFrei)) : '', fmtP(r.fehlt))
       : tr('Reicht aus der freien Fördermenge ({0} / min).', fmtP(r.ausFrei));
+    if (r.item === 'Water' && r.bedarf > 0.05) p.textContent += ` ${tr('Etwa {0} Wasserpumpen (je 120 m³ / min).', aufrunden(r.bedarf / 120))}`;
+    if (vk) {
+      const n = vk.liste.length, rein = vk.liste.filter((v) => v.p === 'Pure').length;
+      p.textContent += ` ${vk.gedeckt ? tr('Freie Vorkommen: {0} reichen (davon {1} rein), das nächste {2} m vom HUB.', n, rein, fmt(vk.naechstes)) : tr('Alle {0} freien Vorkommen zusammen schaffen nur {1} / min, das nächste {2} m vom HUB.', n, fmtP(vk.rate), fmt(vk.naechstes))}`;
+    } else if (r.fehlt > 0.05 && !r.hand && r.item !== 'Water') p.textContent += ` ${tr('Es gibt kein freies Vorkommen mehr.')}`;
     li.append(b, p); rl.appendChild(li);
   }
   $('#plan-roh').previousElementSibling.hidden = !e.roh.length;

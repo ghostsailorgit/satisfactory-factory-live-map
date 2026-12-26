@@ -71,6 +71,12 @@ def lauf(browser, breite):
     seite.click("[data-reiter=ziele]")
     seite.fill("#plan-item", "Computer"); seite.fill("#plan-menge", "5"); seite.wait_for_timeout(300)
     pruefe("Planer zeigt Ergebnis", seite.locator("#plan-ergebnis").is_visible())
+    pruefe("Planer nennt den Strombedarf", "MW" in seite.locator("#plan-summe").inner_text(), seite.locator("#plan-summe").inner_text())
+    seite.fill("#plan-menge", "3000"); seite.wait_for_timeout(300)
+    roh = seite.locator("#plan-roh").inner_text()
+    print("  Plan 3000:", seite.locator("#plan-summe").inner_text()[:200].replace("\n", " "), "|", roh[:400].replace("\n", " "))
+    pruefe("Planer nennt freie Vorkommen", any(w in roh for w in ("freien Vorkommen", "free nodes")), roh[:200])
+    seite.fill("#plan-menge", "5"); seite.wait_for_timeout(300)
     if breite >= 900:
         seite.press("#plan-menge", "Enter"); seite.wait_for_timeout(300)
         pruefe("Plan-Übersicht öffnet", seite.locator("#plan-overlay").is_visible())

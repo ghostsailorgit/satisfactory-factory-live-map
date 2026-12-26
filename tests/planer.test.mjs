@@ -1,7 +1,7 @@
 // Rechenproben für den Planer. Start: docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { plane, bilanz, freiKapazitaet, genutzteRezepte, kandidaten, alternativRezept } from '../site/planer.js';
+import { plane, bilanz, freiKapazitaet, genutzteRezepte, kandidaten, alternativRezept, strombedarf, vorkommenFuer } from '../site/planer.js';
 
 const { rezepte } = JSON.parse(readFileSync(new URL('./fixtures/rezepte.json', import.meta.url)));
 // Nur freigeschaltete Standardrezepte: so ist das Ergebnis unabhängig vom Spielstand
@@ -74,6 +74,21 @@ nahe(b.bedarf.Water, 20, 'Kühlwasser zählt mit'); assert.equal(genutzteRezepte
   assert.ok(g && Math.abs(g.n - n) < 1e-9, 'mit genug freien Barren ein Hinweis');
   assert.equal(alternativRezept([{ ...fw, frei: false }], 'Wire', 30, 'x', frei, roh), null, 'gesperrt zählt nicht');
   assert.equal(alternativRezept(mini, 'Wire', 30, 'Alternate: Fused Wire', frei, roh), null, 'das eigene Rezept zählt nicht');
+}
+
+// Strom und freie Vorkommen
+{
+  nahe(strombedarf({ Smelter: 3, Assembler: 2, Refinery: 1 }), 12 + 30 + 30, 'Strombedarf');
+  assert.equal(strombedarf({ Unbekannt: 5 }), 0, 'unbekannte Maschine zählt nicht');
+  const nodes = [
+    { t: 'Iron Ore', p: 'Normal', x: 300, y: 0, e: false }, { t: 'Iron Ore', p: 'Pure', x: 100, y: 0, e: false },
+    { t: 'Iron Ore', p: 'Pure', x: 10, y: 0, e: true }, { t: 'Copper Ore', p: 'Impure', x: 50, y: 0, e: false }];
+  const v = vorkommenFuer(nodes, 'Iron Ore', 600, { x: 0, y: 0 });
+  assert.deepEqual(v.liste.map((x) => x.i), [1, 0], 'nächste zuerst, abgebautes übersprungen');
+  assert.ok(v.gedeckt); nahe(v.rate, 720, 'Rate Pure + Normal'); nahe(v.naechstes, 100, 'Abstand');
+  assert.ok(!vorkommenFuer(nodes, 'Iron Ore', 2000, { x: 0, y: 0 }).gedeckt, 'reicht nicht');
+  assert.equal(vorkommenFuer(nodes, 'Coal', 10, { x: 0, y: 0 }), null, 'kein freies Vorkommen');
+  nahe(vorkommenFuer([{ t: 'Crude Oil', p: 'Normal', x: 0, y: 0, e: false }], 'Crude Oil', 100, { x: 0, y: 0 }).rate, 120, 'Öl 120 m³');
 }
 
 console.log('Alle Rechenproben bestanden.');
