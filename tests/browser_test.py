@@ -75,6 +75,8 @@ def lauf(browser, breite):
         seite.press("#plan-menge", "Enter"); seite.wait_for_timeout(300)
         pruefe("Plan-Übersicht öffnet", seite.locator("#plan-overlay").is_visible())
         pruefe("Plan-Übersicht hat Karten", seite.locator("#plan-gross-kette .kette-karte").count() >= 1)
+        for _ in range(12): seite.keyboard.press("Tab")
+        pruefe("Tab bleibt in der Plan-Übersicht", seite.evaluate("document.querySelector('#plan-overlay').contains(document.activeElement)"))
         seite.keyboard.press("Escape")
         pruefe("Esc schließt die Plan-Übersicht", not seite.locator("#plan-overlay").is_visible())
         # Rezeptübersicht per Klick auf eine Maschine
@@ -89,6 +91,8 @@ def lauf(browser, breite):
             seite.click("#rezept-gesperrt"); seite.wait_for_timeout(200)
             pruefe("Schalter zeigt gesperrte Rezepte", seite.locator(".rz-karte.gesperrt").count() >= 0 and seite.get_attribute("#rezept-gesperrt", "aria-checked") == "true")
             seite.click("#rezept-gesperrt")
+            for _ in range(15): seite.keyboard.press("Tab")
+            pruefe("Tab bleibt in der Rezeptübersicht", seite.evaluate("document.querySelector('#rezept-overlay').contains(document.activeElement)"))
             seite.keyboard.press("Escape")
             pruefe("Esc schließt die Rezeptübersicht", not seite.locator("#rezept-overlay").is_visible())
     for m in meldungen: pruefe("Browser meldet", False, m)

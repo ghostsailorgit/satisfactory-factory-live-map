@@ -1388,6 +1388,19 @@ function zeichnePlanUebersicht() {
   };
   zeichneKette(wurzel, links, produkte, true, $('#plan-gross-kette'), h);
 }
+/* Tastatur in Overlays: Tab bleibt im Fenster, beim Schließen kehrt der Fokus zurück */
+let fokusVorher = null;
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Tab') return;
+  const offen = [$('#rezept-overlay'), $('#plan-overlay')].find((o) => !o.hidden);
+  if (!offen) return;
+  const ziele = [...offen.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')].filter((e) => !e.disabled && e.offsetParent !== null);
+  if (!ziele.length) return;
+  const erst = ziele[0], letzt = ziele[ziele.length - 1];
+  if (!offen.contains(document.activeElement)) { ev.preventDefault(); erst.focus(); }
+  else if (ev.shiftKey && document.activeElement === erst) { ev.preventDefault(); letzt.focus(); }
+  else if (!ev.shiftKey && document.activeElement === letzt) { ev.preventDefault(); erst.focus(); }
+});
 function oeffnePlanUebersicht() {
   if (!breit() || !letzterPlan || $('#plan-ergebnis').hidden) return;
   $('#plan-overlay').hidden = false;
@@ -1495,6 +1508,7 @@ $('#rezept-gesperrt').addEventListener('click', () => {
 });
 function oeffneRezepte(m) {
   rezeptMaschine = m; zeigeGesperrteSchalter();
+  if ($('#rezept-overlay').hidden && document.activeElement && document.activeElement !== document.body) fokusVorher = document.activeElement;
   $('#rezept-overlay').hidden = false;
   document.body.classList.add('plan-offen');
   zeichneRezepte();
@@ -1504,6 +1518,8 @@ function schliesseRezepte() {
   if ($('#rezept-overlay').hidden) return;
   $('#rezept-overlay').hidden = true; rezeptMaschine = null;
   if ($('#plan-overlay').hidden) document.body.classList.remove('plan-offen');
+  if (fokusVorher && fokusVorher.isConnected) fokusVorher.focus();
+  fokusVorher = null;
 }
 $('#rezept-zu').addEventListener('click', schliesseRezepte);
 $('#rezept-overlay').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) schliesseRezepte(); });
