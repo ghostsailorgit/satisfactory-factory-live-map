@@ -78,6 +78,10 @@ def lauf(browser, breite):
     seite.check("[data-ebene=waerme]")
     pruefe("Wärmebild lässt sich einschalten", seite.locator("#karte .waerme").evaluate("e=>!e.classList.contains('aus')") and seite.locator("#karte .waerme circle[fill^='url']").count() > 10)
     seite.uncheck("[data-ebene=waerme]")
+    # Rohrleitungen: aus, bis man sie einschaltet
+    pruefe("Rohre gezeichnet", seite.locator("#karte .rohre path").count() >= 1)
+    pruefe("Rohre sind standardmäßig aus", seite.locator("#karte .rohre").evaluate("e=>e.classList.contains('aus')"))
+    seite.check("[data-ebene=rohre]"); pruefe("Rohre lassen sich einschalten", seite.locator("#karte .rohre").evaluate("e=>!e.classList.contains('aus')")); seite.uncheck("[data-ebene=rohre]")
     # Stockwerke: Ebenen ausblenden und wieder zeigen
     pruefe("Stockwerke werden angeboten", seite.locator("#stockwerke").is_visible() or seite.locator("#ebenen").evaluate("e=>!e.open"))
     seite.locator("#ebenen").evaluate("e=>e.open=true")

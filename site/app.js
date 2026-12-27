@@ -91,6 +91,8 @@ function schaltKarte(an) {
 }
 $('#spielkarte').addEventListener('click', () => schaltKarte(!mitKarte));
 
+const OEL = new Set(['Crude Oil', 'Heavy Oil Residue', 'Fuel', 'Turbofuel', 'Liquid Biofuel', 'Rocket Fuel', 'Ionized Fuel']);
+const rohrArt = (f) => (!f ? 'leer' : f === 'Water' ? 'wasser' : OEL.has(f) ? 'oel' : 'sonst');
 function zeichne() {
   svg.replaceChildren();
   zeichneSpielkarte();
@@ -124,6 +126,16 @@ function zeichne() {
     (jeStufe[t] ||= []).push(s);
   }
   for (const [t, parts] of Object.entries(jeStufe)) el('path', { d: parts.join(''), class: `t${t}` }, schichten.baender);
+
+  // Rohrleitungen: standardmäßig aus; Farbe nach Art der Flüssigkeit (Wasser, Öl und Kraftstoffe, sonstiges, leer)
+  schichten.rohre = el('g', { class: 'rohre' }, svg);
+  const jeArt = {};
+  for (const [f, pts] of geo.pipes || []) {
+    let d = `M${pts[0]} ${pts[1]}`;
+    for (let i = 2; i < pts.length; i += 2) d += `L${pts[i]} ${pts[i + 1]}`;
+    (jeArt[rohrArt(f)] ||= []).push(d);
+  }
+  for (const [art, parts] of Object.entries(jeArt)) el('path', { d: parts.join(''), class: `rohr-${art}` }, schichten.rohre);
 
   schichten.bahn = el('g', {}, svg);
   for (const r of geo.rails || []) {

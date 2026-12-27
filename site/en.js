@@ -355,6 +355,7 @@ export const EN = {
   "Löschen": "Delete",
   "Stockwerke": "Floors",
   "Auslastung als Wärmebild": "Utilization heat map",
+  "Rohrleitungen": "Pipes",
   "Erdgeschoss": "Ground floor",
   "{0}. Stock": "Floor {0}",
   "{0} Maschinen": "{0} machines",

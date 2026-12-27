@@ -146,6 +146,8 @@ button, input { font: inherit; color: inherit; }
 .schalter[aria-checked="true"] .spur::after { transform: translateX(12px); background: var(--grund); }
 @media (prefers-reduced-motion: reduce) { .schalter .spur, .schalter .spur::after { transition: none; } }
 .baender path { fill: none; stroke: var(--band); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rohre path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; opacity: .8; vector-effect: non-scaling-stroke; }
+.rohr-wasser { stroke: #5e9fd0; } .rohr-oel { stroke: #c4895a; } .rohr-sonst { stroke: #a58bc9; } .rohr-leer { stroke: var(--band); opacity: .5; }
 .baender .t1 { stroke-width: 1.2; opacity: .75; } .baender .t2 { stroke-width: 1.8; opacity: .85; } .baender .t3, .baender .t4, .baender .t5, .baender .t6 { stroke-width: 2.4; }
 .strom path { fill: none; stroke: var(--strom); stroke-width: 1; opacity: .55; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .strom .mast { display: none; fill: var(--grund); stroke: var(--strom); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
@@ -282,6 +284,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 /* Legenden-Kästchen */
 .k { display: inline-block; width: 12px; height: 12px; flex: 0 0 auto; border-radius: 2px; }
 .k-band { height: 3px; background: var(--band); border-radius: 0; }
+.k-rohr { height: 4px; background: linear-gradient(90deg, #5e9fd0 0 33%, #c4895a 33% 66%, #a58bc9 66%); border-radius: 2px; }
 .k-strom { height: 0; border-top: 2px dashed var(--strom); border-radius: 0; }
 .k-voll { background: var(--ficsit); }
 .k-teil { background: color-mix(in srgb, var(--ficsit) 25%, var(--grund)); border: 1.5px solid var(--ficsit); }

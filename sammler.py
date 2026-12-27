@@ -91,6 +91,10 @@ def build_geo():
     belts = frm("getBelts")
     cables = frm("getCables")
     try:
+        rohre = frm("getPipes")
+    except Exception:  # sehr alte FRM-Versionen
+        rohre = []
+    try:
         poles = frm("getPowerPoles")
     except Exception:  # ältere FRM-Versionen kennen den Endpunkt nicht
         poles = []
@@ -127,6 +131,17 @@ def build_geo():
                 last = q
         if len(flat) >= 4:
             belt_lines.append([tier(b.get("Name", "")), flat])
+    # Rohrleitungen: Linienzug je Rohr mit der Flüssigkeit (leer, wenn nichts fließt); Förderung und Füllstand bleiben außen vor
+    pipe_lines = []
+    for r in rohre:
+        flat, last = [], None
+        for p in r.get("SplineData") or []:
+            q = (m(p["x"]), m(p["y"]))
+            if q != last:
+                flat += q
+                last = q
+        if len(flat) >= 4:
+            pipe_lines.append([r.get("Fluid") or "", flat])
     rail_lines = []
     for r in rails:
         pts = r.get("SplineData") or []
@@ -177,7 +192,7 @@ def build_geo():
     write("geo.json", {
         "stand": int(time.time()), "bounds": bounds,
         "machines": machines, "generators": generators, "extractors": extractors,
-        "belts": belt_lines, "cables": cable_lines, "masten": list(masten.values()), "nodes": res,
+        "belts": belt_lines, "pipes": pipe_lines, "cables": cable_lines, "masten": list(masten.values()), "nodes": res,
         "hub": {"x": m(h["x"]), "y": m(h["y"])} if h else None,
         "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe, "klassen": {k: v for k, v in klassen.items() if v},
     })
