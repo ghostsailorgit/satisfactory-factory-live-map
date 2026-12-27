@@ -1,6 +1,7 @@
 // Rechenproben für den Planer. Start: docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stockwerkeVon } from '../site/stockwerke.js';
 import { plane, bilanz, freiKapazitaet, genutzteRezepte, kandidaten, alternativRezept, strombedarf, vorkommenFuer, rohkosten } from '../site/planer.js';
 
 const { rezepte } = JSON.parse(readFileSync(new URL('./fixtures/rezepte.json', import.meta.url)));
@@ -100,6 +101,18 @@ nahe(b.bedarf.Water, 20, 'Kühlwasser zählt mit'); assert.equal(genutzteRezepte
   const rod = rezepte.find((r) => r.n === 'Iron Rod');
   nahe(rohkosten(rezepte, rod, 'Iron Rod', roh).gesamt, 1, 'Vorprodukte werden zu Rohstoffen aufgelöst');
   assert.equal(rohkosten(rezepte, standard, 'Copper Ingot', roh), null, 'Produkt nicht im Rezept');
+}
+
+// Stockwerke: Lage im Stapel, nicht absolute Höhe
+{
+  const stapel = [{ x: 0, y: 0, z: 100 }, { x: 3, y: 0, z: 108 }, { x: 0, y: 4, z: 116 }, { x: 5, y: 5, z: 100.5 }];
+  assert.deepEqual(stockwerkeVon(stapel), [0, 1, 2, 0], 'drei Etagen übereinander');
+  const hang = [{ x: 0, y: 0, z: 10 }, { x: 40, y: 0, z: 13 }, { x: 80, y: 0, z: 16 }, { x: 120, y: 0, z: 19 }];
+  assert.deepEqual(stockwerkeVon(hang), [0, 0, 0, 0], 'Hanglage: alles Erdgeschoss, weil nichts darunter liegt');
+  const flach = [{ x: 0, y: 0, z: 5 }, { x: 4, y: 0, z: 6 }, { x: 8, y: 0, z: 7.5 }];
+  assert.deepEqual(stockwerkeVon(flach), [0, 0, 0], 'kleine Unterschiede bleiben eine Etage');
+  assert.deepEqual(stockwerkeVon([{ x: 0, y: 0 }, { x: 1, y: 1, z: 3 }]), [-1, 0], 'ohne Höhe: -1');
+  assert.deepEqual(stockwerkeVon([]), []);
 }
 
 console.log('Alle Rechenproben bestanden.');

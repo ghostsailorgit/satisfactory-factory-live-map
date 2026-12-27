@@ -103,17 +103,17 @@ def build_geo():
     for f in factory:
         loc = f["location"]
         machines.append({
-            "n": f["Name"], "r": f.get("Recipe", ""), "x": m(loc["x"]), "y": m(loc["y"]), "rot": round(loc.get("rotation", 0)),
+            "n": f["Name"], "r": f.get("Recipe", ""), "x": m(loc["x"]), "y": m(loc["y"]), "z": round(loc.get("z", 0) / 100), "rot": round(loc.get("rotation", 0)),
             "c": f.get("PowerInfo", {}).get("CircuitGroupID"),
             "out": [p["Name"] for p in f.get("production", [])],
             "in": [p["Name"] for p in f.get("ingredients", [])],
             "max": {p["Name"]: round(p.get("MaxProd", 0), 2) for p in f.get("production", [])},
             "inMax": {p["Name"]: round(p.get("MaxConsumed", 0), 2) for p in f.get("ingredients", [])},
         })
-    generators = [{"n": g["Name"], "x": m(g["location"]["x"]), "y": m(g["location"]["y"]),
+    generators = [{"n": g["Name"], "x": m(g["location"]["x"]), "y": m(g["location"]["y"]), "z": round(g["location"].get("z", 0) / 100),
                    "c": g.get("PowerInfo", {}).get("CircuitGroupID"), "cap": round(g.get("ProductionCapacity") or g.get("BaseProd") or 0, 1)}
                   for g in gens]
-    extractors = [{"n": e["Name"], "r": e.get("Recipe", ""), "x": m(e["location"]["x"]), "y": m(e["location"]["y"]),
+    extractors = [{"n": e["Name"], "r": e.get("Recipe", ""), "x": m(e["location"]["x"]), "y": m(e["location"]["y"]), "z": round(e["location"].get("z", 0) / 100),
                    "max": round(sum(p.get("MaxProd", 0) for p in e.get("production", [])), 1)} for e in extr]
 
     belt_lines = []

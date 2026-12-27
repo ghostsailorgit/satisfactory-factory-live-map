@@ -519,3 +519,11 @@ body.plan-offen { overflow: hidden; }
 .lz-neu { width: 100%; margin-top: 6px; padding: 8px 10px; background: var(--ficsit); color: #1a1208; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; }
 .lz-neu:hover { filter: brightness(1.08); }
 @media (max-width: 860px) { .lesezeichen { bottom: 48px; font-size: 13px; } }
+
+/* Stockwerke */
+.stockwerke { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--linie); display: flex; flex-direction: column; gap: 3px; }
+.stockwerke p { margin: 0 0 2px; color: var(--leise); font-size: 13px; }
+.stockwerke small { color: var(--leise); }
+.stockwerke label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.stockwerke label small { margin-left: auto; padding-left: 10px; }
+.stockwerke input { accent-color: var(--ficsit); margin: 0; }

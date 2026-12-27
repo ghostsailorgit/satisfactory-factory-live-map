@@ -1,6 +1,7 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
+import { stockwerkeVon } from './stockwerke.js';
 import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE, rohkosten, strombedarf, vorkommenFuer } from './planer.js';
 import { startePush } from './push.js';
 import { zeichneVerlauf, minilinie, trend } from './verlauf.js';
@@ -136,26 +137,31 @@ function zeichne() {
   }
   schichten.zuege = el('g', {}, schichten.bahn);
 
+  const swAlle = stockwerkeVon([...geo.machines, ...geo.generators, ...geo.extractors]);
+  const swM = swAlle.slice(0, geo.machines.length), swG = swAlle.slice(geo.machines.length, geo.machines.length + geo.generators.length), swE = swAlle.slice(geo.machines.length + geo.generators.length);
   schichten.maschinen = el('g', {}, svg);
   geo.machines.forEach((m, i) => {
     const [w, h] = FLAECHE[m.n] || [8, 8];
-    el('rect', { x: m.x - w / 2, y: m.y - h / 2, width: w, height: h, rx: 1, transform: `rotate(${m.rot} ${m.x} ${m.y})`, class: 'maschine frei', 'data-i': i }, schichten.maschinen);
+    el('rect', { x: m.x - w / 2, y: m.y - h / 2, width: w, height: h, rx: 1, transform: `rotate(${m.rot} ${m.x} ${m.y})`, class: 'maschine frei', 'data-i': i, 'data-sw': swM[i] }, schichten.maschinen);
   });
-  for (const g of geo.generators) {
+  geo.generators.forEach((g, gi) => {
     const c = el('circle', { cx: g.x, cy: g.y, r: g.n.includes('Biomass') ? 3 : 6, class: 'kraftwerk' }, schichten.maschinen);
     c.dataset.tipp = `${dt(g.n)}|${fmt(g.cap)} MW`;
     c.dataset.ico = g.n;
     c.dataset.pos = key(g.x, g.y);
-  }
-  for (const e of geo.extractors) {
+    c.dataset.sw = swG[gi];
+  });
+  geo.extractors.forEach((e, ei) => {
     const p = el('path', { d: `M${e.x} ${e.y - 6}L${e.x + 5.5} ${e.y + 4}L${e.x - 5.5} ${e.y + 4}Z`, class: 'foerderer' }, schichten.maschinen);
     p.dataset.tipp = `${dt(e.n)}|${tr('{0}, bis {1} pro Minute', dt(e.r), fmt(e.max))}`;
     p.dataset.ico = e.r;
-  }
+    p.dataset.sw = swE[ei];
+  });
   // Icons über allem: Maschinen zeigen ihr Produkt, Kraftwerke sich selbst, Förderer ihren Rohstoff
   schichten.icons = el('g', { class: 'karte-icons' }, schichten.maschinen);
-  const icon = (name, x, y, g = 6) => { const u = iconUrl(name); if (!u) return;
+  const icon = (name, x, y, g = 6, sw) => { const u = iconUrl(name); if (!u) return;
     const bild = el('image', { href: u, x: x - g / 2, y: y - g / 2, width: g, height: g }, schichten.icons);
+    if (sw != null) bild.dataset.sw = sw;
     // Schlägt das Laden fehl (z. B. Proxy-Hänger), einmal neu versuchen, sonst lieber nichts als ein Fehlersymbol
     bild.addEventListener('error', () => {
       if (bild.dataset.neu) return bild.remove();
@@ -163,9 +169,9 @@ function zeichne() {
       setTimeout(() => bild.setAttribute('href', `${u}?neu=${Date.now()}`), 1500);
     });
   };
-  for (const m of geo.machines) icon(m.out[0] || m.n, m.x, m.y);
-  for (const g of geo.generators) icon(g.n, g.x, g.y, g.n.includes('Biomass') ? 5 : 8);
-  for (const e of geo.extractors) icon(e.r, e.x, e.y + 1, 5);
+  geo.machines.forEach((m, i) => icon(m.out[0] || m.n, m.x, m.y, 6, swM[i]));
+  geo.generators.forEach((g, i) => icon(g.n, g.x, g.y, g.n.includes('Biomass') ? 5 : 8, swG[i]));
+  geo.extractors.forEach((e, i) => icon(e.r, e.x, e.y + 1, 5, swE[i]));
   if (geo.hub) {
     el('circle', { cx: geo.hub.x, cy: geo.hub.y, r: 14, class: 'hub' }, schichten.maschinen);
     el('text', { x: geo.hub.x + 20, y: geo.hub.y + 5, class: 'hub-text' }, schichten.maschinen).textContent = 'HUB';
@@ -1670,6 +1676,33 @@ function vorkommenTafel() {
 }
 
 
+
+/* ---------------------------------------------------------------- Stockwerke: Ebenen einer gestapelten Fabrik ausblenden */
+let versteckteEtagen = new Set();
+function wendeStockwerkeAn() {
+  svg.querySelectorAll('[data-sw]').forEach((n) => { n.style.display = versteckteEtagen.has(Number(n.dataset.sw)) ? 'none' : ''; });
+}
+function zeichneStockwerke() {
+  const zaehler = {};
+  svg.querySelectorAll('rect.maschine[data-sw]').forEach((n) => { const k = Number(n.dataset.sw); if (k >= 0) zaehler[k] = (zaehler[k] || 0) + 1; });
+  const etagen = Object.keys(zaehler).map(Number).sort((a, b) => a - b);
+  const box = $('#stockwerke');
+  box.hidden = etagen.length < 2;      // alles auf einer Ebene: nichts zu wählen
+  if (box.hidden) { versteckteEtagen.clear(); return; }
+  versteckteEtagen = new Set([...versteckteEtagen].filter((k) => etagen.includes(k)));
+  const liste = $('#sw-liste');
+  liste.replaceChildren();
+  [...etagen].reverse().forEach((k) => {            // oben zuerst, wie im Gebäude
+    const l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = !versteckteEtagen.has(k);
+    c.addEventListener('change', () => { if (c.checked) versteckteEtagen.delete(k); else versteckteEtagen.add(k); wendeStockwerkeAn(); });
+    l.append(c, k === 0 ? tr('Erdgeschoss') : tr('{0}. Stock', k));
+    const n = document.createElement('small'); n.textContent = tr('{0} Maschinen', fmt(zaehler[k])); l.append(n);
+    liste.appendChild(l);
+  });
+  wendeStockwerkeAn();
+}
+
 /* ---------------------------------------------------------------- Lesezeichen: Kartenausschnitte merken (nur im Browser) */
 let lesezeichen = [];
 try { lesezeichen = JSON.parse(localStorage.getItem('werkplan-lesezeichen') || '[]').filter((l) => l && Number.isFinite(l.x) && Number.isFinite(l.y) && l.w > 0); } catch { lesezeichen = []; }
@@ -1767,7 +1800,7 @@ async function aktualisiere(mitKarte) {
   try {
     if (mitKarte) {
       const g = await lade('geo.json');
-      if (!geo || g.stand !== geo.stand) { const erst = !geo; geo = g; zeichne(); if (erst) basis(); }
+      if (!geo || g.stand !== geo.stand) { const erst = !geo; geo = g; zeichne(); zeichneStockwerke(); if (erst) basis(); }
     }
     live = await lade('live.json');
     tafel();

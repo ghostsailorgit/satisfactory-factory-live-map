@@ -353,4 +353,8 @@ export const EN = {
   "Name des Lesezeichens": "Bookmark name",
   "Lesezeichen „{0}“ löschen": "Delete bookmark “{0}”",
   "Löschen": "Delete",
+  "Stockwerke": "Floors",
+  "Erdgeschoss": "Ground floor",
+  "{0}. Stock": "Floor {0}",
+  "{0} Maschinen": "{0} machines",
 };

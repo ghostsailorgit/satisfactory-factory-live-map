@@ -72,6 +72,17 @@ def lauf(browser, breite):
         pruefe("Wasser-Schalter fügt eine Karte hinzu", seite.locator("#ketten .kette-karte").count() == n + 1)
         seite.click("#wasser")
     seite.click("[data-ansicht=karte]")
+    # Stockwerke: Ebenen ausblenden und wieder zeigen
+    pruefe("Stockwerke werden angeboten", seite.locator("#stockwerke").is_visible() or seite.locator("#ebenen").evaluate("e=>!e.open"))
+    seite.locator("#ebenen").evaluate("e=>e.open=true")
+    if seite.locator("#stockwerke").is_visible():
+        alle = seite.locator("#karte [data-sw]").count()
+        sichtbar = lambda: seite.locator("#karte [data-sw]").evaluate_all("n=>n.filter(x=>x.style.display!=='none').length")
+        pruefe("alle Ebenen sichtbar", sichtbar() == alle)
+        seite.locator("#sw-liste input").first.uncheck()
+        pruefe("oberes Stockwerk ausgeblendet", 0 < sichtbar() < alle, f"{sichtbar()} von {alle}")
+        seite.locator("#sw-liste input").first.check()
+        pruefe("Stockwerk wieder da", sichtbar() == alle)
     # Lesezeichen: merken, woanders hinzoomen, zurückspringen, löschen
     seite.click("[data-reiter=lage]")
     vor = seite.get_attribute("#karte", "viewBox")
@@ -93,7 +104,6 @@ def lauf(browser, breite):
     pruefe("Planer nennt den Strombedarf", "MW" in seite.locator("#plan-summe").inner_text(), seite.locator("#plan-summe").inner_text())
     seite.fill("#plan-menge", "3000"); seite.wait_for_timeout(300)
     roh = seite.locator("#plan-roh").inner_text()
-    print("  Plan 3000:", seite.locator("#plan-summe").inner_text()[:200].replace("\n", " "), "|", roh[:400].replace("\n", " "))
     pruefe("Planer nennt freie Vorkommen", any(w in roh for w in ("freien Vorkommen", "free nodes")), roh[:200])
     seite.fill("#plan-menge", "5"); seite.wait_for_timeout(300)
     if breite >= 900:
