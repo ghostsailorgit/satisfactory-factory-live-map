@@ -1,6 +1,7 @@
 // Rechenproben für den Planer. Start: docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { csvVon } from '../site/export.js';
 import { stockwerkeVon } from '../site/stockwerke.js';
 import { plane, bilanz, freiKapazitaet, genutzteRezepte, kandidaten, alternativRezept, strombedarf, vorkommenFuer, rohkosten } from '../site/planer.js';
 
@@ -113,6 +114,18 @@ nahe(b.bedarf.Water, 20, 'Kühlwasser zählt mit'); assert.equal(genutzteRezepte
   assert.deepEqual(stockwerkeVon(flach), [0, 0, 0], 'kleine Unterschiede bleiben eine Etage');
   assert.deepEqual(stockwerkeVon([{ x: 0, y: 0 }, { x: 1, y: 1, z: 3 }]), [-1, 0], 'ohne Höhe: -1');
   assert.deepEqual(stockwerkeVon([]), []);
+}
+
+// Export als CSV
+{
+  const m = { titel: 'Plan: 10 Computer / min', schritte: [{ name: 'Computer', rate: 10, maschine: 'Manufacturer', anzahl: 5, rezept: 'Computer' }, { name: 'Kabel; "Spezial"', rate: 7.5, maschine: '', anzahl: null, rezept: '' }],
+    roh: [{ name: 'Eisenerz', bedarf: 120.5, fehlt: 0 }], strom: 275 };
+  const t = { schritte: 'Schritte', gegenstand: 'Gegenstand', proMin: 'pro Minute', maschine: 'Maschine', anzahl: 'Anzahl', rezept: 'Rezept', rohstoffe: 'Rohstoffe', fehlt: 'fehlt', strom: 'Strom MW' };
+  const de = csvVon(m, t, true), en = csvVon(m, t, false);
+  assert.ok(de.startsWith('\ufeff') && de.includes('Computer;10;Manufacturer;5;Computer'), 'deutsch: Semikolon');
+  assert.ok(de.includes('"Kabel; ""Spezial"""') && de.includes('7,5'), 'Anfuehrungszeichen und Dezimalkomma');
+  assert.ok(en.includes('7.5') && en.includes('Computer,10,Manufacturer,5,Computer'), 'englisch: Komma und Punkt');
+  assert.ok(de.includes('Eisenerz;120,5;0') && de.includes('Strom MW;275'), 'Rohstoffe und Strom');
 }
 
 console.log('Alle Rechenproben bestanden.');

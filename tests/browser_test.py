@@ -117,6 +117,15 @@ def lauf(browser, breite):
     seite.fill("#plan-item", "Computer"); seite.fill("#plan-menge", "5"); seite.wait_for_timeout(300)
     pruefe("Planer zeigt Ergebnis", seite.locator("#plan-ergebnis").is_visible())
     pruefe("Planer nennt den Strombedarf", "MW" in seite.locator("#plan-summe").inner_text(), seite.locator("#plan-summe").inner_text())
+    with seite.expect_download() as d1:
+        seite.click("#plan-csv")
+    pfad = d1.value.path(); inhalt = open(pfad, encoding="utf-8-sig").read()
+    pruefe("CSV-Export enthält Schritte", "Computer" in inhalt and inhalt.count("\n") > 5, inhalt[:120])
+    with seite.expect_download() as d2:
+        seite.click("#plan-bild")
+    png = open(d2.value.path(), "rb").read()
+    pruefe("Bild-Export ist ein PNG", png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 10000, str(len(png)))
+    if os.environ.get("EXPORT_BILD"): open(os.environ["EXPORT_BILD"], "wb").write(png)
     seite.fill("#plan-menge", "3000"); seite.wait_for_timeout(300)
     roh = seite.locator("#plan-roh").inner_text()
     pruefe("Planer nennt freie Vorkommen", any(w in roh for w in ("freien Vorkommen", "free nodes")), roh[:200])

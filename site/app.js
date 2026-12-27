@@ -1,6 +1,7 @@
 // Werkplan – Lageplan der Fabrik aus geo.json (Bänder, Kabel, Maschinen), Zahlen aus live.json.
 import { zeichneKette, endprodukte, nutztWasser } from './ketten.js';
 import { mehrzahl, setzeSprache, englisch, zahlenLocale, t as tr, aufzaehlung, uebersetzeSeite } from './sprache.js';
+import { bildVon, csvVon, speichere } from './export.js';
 import { stockwerkeVon } from './stockwerke.js';
 import { alternativRezept, bilanz, freiKapazitaet, genutzteRezepte, plane, ROHSTOFFE, rohkosten, strombedarf, vorkommenFuer } from './planer.js';
 import { startePush } from './push.js';
@@ -1749,6 +1750,35 @@ function zeichneStockwerke() {
   });
   wendeStockwerkeAn();
 }
+
+
+/* ---------------------------------------------------------------- Export: Plan als Bild oder Tabelle */
+function planModell() {
+  if (!letzterPlan) return null;
+  const { e, ziele } = letzterPlan;
+  const proTyp = {};
+  for (const z of e.zeilen) if (z.anzahl > 1e-6) proTyp[z.maschine] = (proTyp[z.maschine] || 0) + aufrunden(z.anzahl);
+  const titel = plan.meilensteine.length ? tr('Plan: {0}', planMsNamen()) : tr('Plan: {0} pro Minute', `${fmtP(ziele[0].menge)} ${dtm(ziele[0].item)}`);
+  const welt = live?.session ? `${live.session} · ` : '';
+  return {
+    titel, untertitel: `${welt}${new Date().toLocaleDateString(deutsch() ? 'de-DE' : 'en-GB')}`,
+    bau: Object.entries(proTyp).sort((a, b) => b[1] - a[1]).map(([m, n]) => [n === 1 ? dt(m) : dtm(m), n]),
+    strom: strombedarf(proTyp),
+    schritte: e.zeilen.map((z) => ({ name: dtm(z.item), rate: z.bedarf, maschine: z.maschine ? dt(z.maschine) : '', anzahl: z.anzahl > 1e-6 ? aufrunden(z.anzahl) : null,
+      rezept: z.rezept ? rezeptName(z.rezept) : '' })),
+    roh: [...e.roh].sort((x, y) => (x.hand - y.hand) || (y.bedarf - x.bedarf)).map((r) => ({ name: dtm(r.item), bedarf: r.bedarf, fehlt: r.hand ? 0 : r.fehlt })),
+    fuss: tr('Werkplan · Maschinen bei 100 % Takt gerechnet'),
+  };
+}
+const exportText = () => ({ schritte: tr('Schritte'), gegenstand: tr('Gegenstand'), proMin: tr('pro Minute'), maschine: tr('Maschine'), anzahl: tr('Anzahl'), rezept: tr('Rezept'),
+  rohstoffe: tr('Rohstoffe'), fehlt: tr('fehlt'), strom: tr('Strom (MW)'), stromKurz: tr('Strom:'), bau: tr('Neu zu bauen') });
+const dateiName = (ende) => `werkplan-plan-${new Date().toISOString().slice(0, 10)}.${ende}`;
+$('#plan-csv').addEventListener('click', () => { const m = planModell(); if (m) speichere(dateiName('csv'), csvVon(m, exportText(), deutsch())); });
+$('#plan-bild').addEventListener('click', async () => {
+  const m = planModell(); if (!m) return;
+  try { await document.fonts.load('600 18px Barlow'); } catch { /* ohne die Schrift: Ersatzschrift */ }
+  speichere(dateiName('png'), bildVon(m, exportText()));
+});
 
 /* ---------------------------------------------------------------- Lesezeichen: Kartenausschnitte merken (nur im Browser) */
 let lesezeichen = [];

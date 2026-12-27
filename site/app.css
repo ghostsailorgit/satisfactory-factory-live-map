@@ -542,3 +542,5 @@ body.plan-offen { overflow: hidden; }
 .drohnen-route { stroke: #c9d37a; stroke-width: 1.4; stroke-dasharray: 6 4; opacity: .75; vector-effect: non-scaling-stroke; }
 .drohnen-hafen { fill: var(--grund); stroke: #c9d37a; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .ebenen { max-height: calc(100% - 130px); overflow-y: auto; }
+
+.plan-export { display: flex; gap: 18px; flex-wrap: wrap; }
