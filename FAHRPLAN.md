@@ -43,3 +43,10 @@ Bisher zeigt der Werkplan nur den Augenblick. Viele Fragen brauchen aber den Ver
 - Kartenausschnitte als Lesezeichen, etwa „Stahlwerk“ oder „Ölfeld“.
 
 Wünsche und Rückmeldungen gern als [Issue](https://github.com/ghostsailorgit/satisfactory-factory-live-map/issues).
+
+## v0.6.0 bis v0.8.0 (in Arbeit, nicht veröffentlicht)
+
+- Planer: Strom, Wasserpumpen, freie Vorkommen; Rohstoffkosten je Rezept mit Tipp; optionale Lösungsvorschläge bei Engpässen.
+- Wächter: entgleiste und stehende Züge, volles Lager, Engpass über eine Stunde, Erinnerung nach der Pause.
+- Plan: Lesezeichen, Stockwerke, Wärmebild, Rohre, Fahrwege, Drohnenrouten; Export als PNG und CSV.
+- Nicht gebaut, bewusst: Tagesbericht und Ruhezeiten (Satisfactory soll aktiv gespielt werden), mehrere Spielstände.
