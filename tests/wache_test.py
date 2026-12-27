@@ -58,4 +58,29 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 assert S.sende("T", "x", f"http://127.0.0.1:{srv.server_port}/geheim", "json") is True and len(empfangen) == 2, "429 wird wiederholt"
+
+# Neue Störungen: Züge, Lager, Engpass über eine Stunde, Rückkehr aus der Pause
+zug = {"zuege": [{"id": "BP_Train_C_2147176909", "ziel": "Dordrecht Centraal", "status": "Self-Driving", "v": 0, "entgleist": False},
+                 {"id": "BP_Train_C_1111", "ziel": "Crater", "status": "Self-Driving", "v": 80, "entgleist": False},
+                 {"id": "BP_Train_C_2222", "ziel": "Weg", "status": "Self-Driving", "v": 0, "entgleist": True}]}
+d = S.messung_dazu(zug, {"isc": {"belegt": 96, "gesamt": 100}}, {"Iron Ore": {"prod": 10, "cons": 50}, "Wire": {"prod": 100, "cons": 99}, "Tiny": {"prod": 0, "cons": 0.2}})
+assert set(d) == {"zug:Dordrecht Centraal (6909)", "entgleist:Weg (2222)", "lager:ISC", "engpass:Iron Ore"}, d
+assert d["lager:ISC"] == 96
+assert S.messung_dazu(None, {"isc": {"belegt": 90, "gesamt": 100}}, None) == {}, "unter der Grenze und ohne Daten nichts"
+# Entgleist sofort, stehender Zug erst nach 10 Abfragen, Lager nach 3, Engpass nach 60
+z, a = lauf([{"entgleist:A": 1}]); assert a[0][0][0] == "Zug entgleist", a
+z, a = lauf([{"zug:A": 1}] * 10); assert [len(x) for x in a] == [0] * 9 + [1] and a[9][0][0] == "Zug steht", a
+z, a = lauf([{"lager:ISC": 97}] * 3); assert a[2][0][0] == "Lager fast voll" and "97 %" in a[2][0][1], a
+z, a = lauf([{"engpass:Iron Ore": 1}] * 59); assert sum(len(x) for x in a) == 0
+z, a = lauf([{"engpass:Iron Ore": 1}] * 60); assert a[59][0][0] == "Engpass seit über einer Stunde", a
+z, a = lauf([{"lager:ISC": 97}] * 3 + [{}] * 3); assert a[5][0][0].startswith("Wieder in Ordnung"), a
+# Rückkehr aus der Pause: eine Meldung, nur wenn noch etwas offen ist
+z, _ = lauf([{"sicherung:0": 1}])
+z, m = S.nach_pause(z, True, "de"); assert m == [] and z["pause"] is True
+z, _ = S.pruefe(z, None); assert z["pause"] is True and z["aktiv"], "pruefe behält die Pause"
+z, m = S.nach_pause(z, False, "de"); assert m == [("Das Spiel läuft wieder", "1 Störung noch offen.")], m
+z, m = S.nach_pause(z, False, "de"); assert m == [], "nur einmal"
+z, m = S.nach_pause({"aktiv": {}, "pause": True}, False, "en"); assert m == [], "nichts offen: keine Meldung"
+z, m = S.nach_pause({"aktiv": {"a:1": 1, "b:2": 1}, "pause": True}, False, "en"); assert m[0][1] == "2 faults still open.", m
+
 print("Alle Rechenproben bestanden.")

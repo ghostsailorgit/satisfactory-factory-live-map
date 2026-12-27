@@ -653,7 +653,7 @@ def build_verlauf():
 
 # ---------------------------------------------------------------- Wächter: Benachrichtigung bei Stromausfall, Sicherung, leeren Kraftwerken, fehlendem Wasser
 # Gemeldet wird nur beim Wechsel (Beginn und Ende einer Störung), nicht bei jeder Abfrage. Die Regeln sind reine Funktionen und lassen sich ohne Spiel testen.
-ENTPRELLEN = {"sicherung": 1, "ausfall": 2, "leer": 3, "wasser": 3}  # so viele Abfragen in Folge, bis eine Störung gilt (und ebenso, bis sie als behoben gilt)
+ENTPRELLEN = {"sicherung": 1, "ausfall": 2, "leer": 3, "wasser": 3, "entgleist": 1, "zug": 10, "lager": 3, "engpass": 60}  # so viele Abfragen in Folge, bis eine Störung gilt (und ebenso, bis sie als behoben gilt)
 HANDBETRIEB = {"Biomass Burner"}  # werden von Hand befüllt und sind oft leer: kein Alarm
 
 
@@ -681,16 +681,48 @@ def messung(kreise, kraftwerke, pausiert):
     return st
 
 
+LAGER_VOLL = 95   # Prozent der Industrial Storage Container, ab denen das Lager als voll gilt
+
+
+def messung_dazu(zuege, lager, produkte):
+    """Weitere Störungen aus den fertigen Dateien (zuege.json, lager.json, live.json), ohne den Spielserver noch einmal zu fragen:
+    entgleiste oder stehende Züge, ein fast volles Lager und ein Engpass (es wird mehr verbraucht als hergestellt). {Schlüssel: Wert}."""
+    st = {}
+    for z in (zuege or {}).get("zuege", []):
+        name = f"{z.get('ziel') or '?'} ({str(z.get('id', ''))[-4:]})"
+        if z.get("entgleist"):
+            st[f"entgleist:{name}"] = 1
+        elif z.get("status") == "Self-Driving" and z.get("v", 0) < 1:
+            st[f"zug:{name}"] = 1       # fährt laut Fahrplan, steht aber (Be- und Entladen dauert nur Minuten)
+    isc = (lager or {}).get("isc") or {}
+    if isc.get("gesamt"):
+        prozent = round(isc.get("belegt", 0) / isc["gesamt"] * 100)
+        if prozent >= LAGER_VOLL:
+            st["lager:ISC"] = prozent
+    for item, p in (produkte or {}).items():
+        if p.get("cons", 0) > 0.5 and p.get("prod", 0) < p["cons"] - max(1, 0.1 * p["cons"]):
+            st[f"engpass:{item}"] = 1
+    return st
+
+
 TEXTE = {
     "de": {"sicherung": ("Sicherung ausgelöst", "Stromkreis {n}: Die Sicherung ist durchgebrannt."),
            "ausfall": ("Stromausfall", "Stromkreis {n}: Es kommt kein Strom mehr an."),
            "leer": ("Kraftwerke ohne Brennstoff", "{n}: {z} ohne Brennstoff."),
            "wasser": ("Kühlwasser fehlt", "{n}: Bei {z} fehlt das Kühlwasser."),
+           "entgleist": ("Zug entgleist", "Zug nach {n} ist entgleist."),
+           "zug": ("Zug steht", "Zug nach {n} steht seit über 10 Minuten still."),
+           "lager": ("Lager fast voll", "Die Industrial Storage Container sind zu {z} % belegt."),
+           "engpass": ("Engpass seit über einer Stunde", "{n}: Es wird seit über einer Stunde mehr verbraucht als hergestellt."),
            "wieder": "Wieder in Ordnung: {t}", "pausiert": ""},
     "en": {"sicherung": ("Fuse triggered", "Circuit {n}: the fuse has blown."),
            "ausfall": ("Power outage", "Circuit {n}: no power is arriving."),
            "leer": ("Power plants out of fuel", "{n}: {z} out of fuel."),
            "wasser": ("Cooling water missing", "{n}: cooling water is missing at {z}."),
+           "entgleist": ("Train derailed", "The train to {n} has derailed."),
+           "zug": ("Train stopped", "The train to {n} has been standing still for over 10 minutes."),
+           "lager": ("Storage almost full", "Industrial Storage Containers are {z} % full."),
+           "engpass": ("Shortage for over an hour", "{n}: more has been consumed than produced for over an hour."),
            "wieder": "Back to normal: {t}", "pausiert": ""},
 }
 
@@ -700,7 +732,9 @@ def text_zu(schluessel, anzahl, wieder=False, sprache=None):
     t = TEXTE["de"] if sprache == "de" else TEXTE["en"]
     art, name = schluessel.split(":", 1)
     titel, satz = t[art]
-    z = anzahl if art in ("leer", "wasser") else 1
+    z = anzahl if art in ("leer", "wasser", "lager") else 1
+    if art == "lager":
+        return (t["wieder"].format(t=titel), "Industrial Storage Container") if wieder else (titel, satz.format(n=name, z=z))
     zahl = f"{z} Kraftwerk{'en' if z != 1 else ''}" if art == "wasser" else f"{z} Kraftwerk{'e' if z != 1 else ''}" if sprache == "de" else f"{z} plant{'s' if z != 1 else ''}"
     if wieder:
         return t["wieder"].format(t=titel), (f"Stromkreis {name}" if art in ("sicherung", "ausfall") else name) if sprache == "de" else (f"Circuit {name}" if art in ("sicherung", "ausfall") else name)
@@ -710,7 +744,7 @@ def text_zu(schluessel, anzahl, wieder=False, sprache=None):
 def pruefe(zustand, st, sprache=None):
     """Aus dem alten Zustand und der Messung der Störungen den neuen Zustand und die Meldungen [(Titel, Text)] machen.
     zustand = {"aktiv": {Schlüssel: Anzahl}, "reihe": {Schlüssel: Abfragen in Folge (+ gestört, − in Ordnung)}}. st = None: pausiert, nichts ändert sich."""
-    zustand = {"aktiv": dict((zustand or {}).get("aktiv", {})), "reihe": dict((zustand or {}).get("reihe", {}))}
+    zustand = {**(zustand or {}), "aktiv": dict((zustand or {}).get("aktiv", {})), "reihe": dict((zustand or {}).get("reihe", {}))}
     if st is None:
         return zustand, []
     meldungen = []
@@ -732,6 +766,21 @@ def pruefe(zustand, st, sprache=None):
         else:
             zustand["reihe"].pop(k, None)  # war nie gemeldet und ist wieder weg
     return zustand, meldungen
+
+
+def nach_pause(zustand, pausiert, sprache=None):
+    """Läuft das Spiel nach einer Pause wieder, kommt eine einzige Meldung, falls dann noch Störungen offen sind
+    (sie wurden vorher gemeldet, aber wer weg war, will wissen, wie es jetzt steht). Der Zustand merkt sich die Pause."""
+    zustand = dict(zustand or {})
+    war = bool(zustand.get("pause"))
+    zustand["pause"] = bool(pausiert)
+    offen = len(zustand.get("aktiv", {}))
+    if not war or pausiert or not offen:
+        return zustand, []
+    de = (sprache or SPRACHE) == "de"
+    if de:
+        return zustand, [("Das Spiel läuft wieder", f"{offen} Störung{'en' if offen != 1 else ''} noch offen.")]
+    return zustand, [("The game is running again", f"{offen} fault{'s' if offen != 1 else ''} still open.")]
 
 
 def webhook_koerper(art, titel, text):
@@ -764,6 +813,14 @@ def sende(titel, text, url=None, art=None):
     return False
 
 
+def lies_datei(name):
+    try:
+        with open(f"{DATA}/{name}") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 def lies_wache():
     try:
         with open(f"{CACHE}/wache.json") as f:
@@ -777,8 +834,13 @@ def build_wache():
         return  # niemand zu benachrichtigen: den Spielserver nicht fragen
     s = frm("getSessionInfo")
     s = s[0] if isinstance(s, list) else s
-    st = messung(frm("getPower"), frm("getGenerators"), bool(s.get("IsPaused")))
+    pausiert = bool(s.get("IsPaused"))
+    st = messung(frm("getPower"), frm("getGenerators"), pausiert)
+    if st is not None:
+        st.update(messung_dazu(lies_datei("zuege.json"), lies_datei("lager.json"), (lies_datei("live.json") or {}).get("products")))
     zustand, meldungen = pruefe(lies_wache(), st)
+    zustand, mehr = nach_pause(zustand, pausiert)
+    meldungen += mehr
     for titel, text in meldungen:
         if WEBHOOK_URL:
             threading.Thread(target=sende, args=(titel, text), daemon=True).start()  # ein toter Webhook hält die Abfrage nicht auf
