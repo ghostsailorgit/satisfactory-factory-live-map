@@ -137,8 +137,18 @@ function zeichne() {
   }
   schichten.zuege = el('g', {}, schichten.bahn);
 
+  // Wärmebild der Auslastung: ein weicher Fleck unter jeder Maschine, von rot (steht) über gelb zu grün (voll); standardmäßig aus
+  const defs = el('defs', {}, svg);
+  for (let k = 0; k <= 10; k++) {
+    const g = el('radialGradient', { id: `wg${k}` }, defs), f = k / 10;
+    const farbe = f < 0.5 ? mische([229, 99, 77], [231, 181, 86], f * 2) : mische([231, 181, 86], [127, 184, 148], (f - 0.5) * 2);
+    el('stop', { offset: '0%', 'stop-color': farbe, 'stop-opacity': 0.8 }, g);
+    el('stop', { offset: '100%', 'stop-color': farbe, 'stop-opacity': 0 }, g);
+  }
+  schichten.waerme = el('g', { class: 'waerme' }, svg);
   const swAlle = stockwerkeVon([...geo.machines, ...geo.generators, ...geo.extractors]);
   const swM = swAlle.slice(0, geo.machines.length), swG = swAlle.slice(geo.machines.length, geo.machines.length + geo.generators.length), swE = swAlle.slice(geo.machines.length + geo.generators.length);
+  geo.machines.forEach((m, i) => el('circle', { cx: m.x, cy: m.y, r: 18, fill: 'none', 'data-sw': swM[i] }, schichten.waerme));
   schichten.maschinen = el('g', {}, svg);
   geo.machines.forEach((m, i) => {
     const [w, h] = FLAECHE[m.n] || [8, 8];
@@ -198,8 +208,13 @@ function zustandVon(m) {
   return pc >= 95 ? 'voll' : pc > 0 ? 'teil' : 'steht';
 }
 
+const mische = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
 function faerbe() {
   if (!geo || !live) return;
+  if (schichten.waerme) schichten.waerme.querySelectorAll('circle').forEach((c, i) => {
+    const pc = live.eff[key(geo.machines[i].x, geo.machines[i].y)];
+    c.setAttribute('fill', pc == null ? 'none' : `url(#wg${Math.max(0, Math.min(10, Math.round(pc / 10)))})`);
+  });
   const rects = schichten.maschinen.querySelectorAll('rect.maschine');
   geo.machines.forEach((m, i) => { rects[i].setAttribute('class', `maschine ${zustandVon(m)}${markiert.includes(i) ? ' markiert' : ''}`); });
 }

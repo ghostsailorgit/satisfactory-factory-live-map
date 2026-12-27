@@ -286,6 +286,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 .k-voll { background: var(--ficsit); }
 .k-teil { background: color-mix(in srgb, var(--ficsit) 25%, var(--grund)); border: 1.5px solid var(--ficsit); }
 .k-steht { border: 1.5px solid var(--krit); }
+.k-waerme { background: linear-gradient(90deg, #e5634d, #e7b556, #7fb894); }
 .k-zug { background: var(--zug); border-radius: 6px; height: 8px; }
 .k-kiste { background: color-mix(in srgb, var(--leise) 45%, var(--grund)); border: 1.5px solid var(--leise); }
 .k-spieler { background: var(--text); border-radius: 50%; width: 10px; height: 10px; }
@@ -527,3 +528,5 @@ body.plan-offen { overflow: hidden; }
 .stockwerke label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .stockwerke label small { margin-left: auto; padding-left: 10px; }
 .stockwerke input { accent-color: var(--ficsit); margin: 0; }
+
+.waerme { pointer-events: none; }

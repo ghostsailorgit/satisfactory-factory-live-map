@@ -354,6 +354,7 @@ export const EN = {
   "Lesezeichen „{0}“ löschen": "Delete bookmark “{0}”",
   "Löschen": "Delete",
   "Stockwerke": "Floors",
+  "Auslastung als Wärmebild": "Utilization heat map",
   "Erdgeschoss": "Ground floor",
   "{0}. Stock": "Floor {0}",
   "{0} Maschinen": "{0} machines",

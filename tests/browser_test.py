@@ -72,6 +72,12 @@ def lauf(browser, breite):
         pruefe("Wasser-Schalter fügt eine Karte hinzu", seite.locator("#ketten .kette-karte").count() == n + 1)
         seite.click("#wasser")
     seite.click("[data-ansicht=karte]")
+    # Wärmebild: aus, bis man es einschaltet
+    pruefe("Wärmebild ist standardmäßig aus", not seite.locator("#karte .waerme").is_visible())
+    seite.locator("#ebenen").evaluate("e=>e.open=true")
+    seite.check("[data-ebene=waerme]")
+    pruefe("Wärmebild lässt sich einschalten", seite.locator("#karte .waerme").evaluate("e=>!e.classList.contains('aus')") and seite.locator("#karte .waerme circle[fill^='url']").count() > 10)
+    seite.uncheck("[data-ebene=waerme]")
     # Stockwerke: Ebenen ausblenden und wieder zeigen
     pruefe("Stockwerke werden angeboten", seite.locator("#stockwerke").is_visible() or seite.locator("#ebenen").evaluate("e=>!e.open"))
     seite.locator("#ebenen").evaluate("e=>e.open=true")
