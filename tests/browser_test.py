@@ -82,6 +82,11 @@ def lauf(browser, breite):
     pruefe("Rohre gezeichnet", seite.locator("#karte .rohre path").count() >= 1)
     pruefe("Rohre sind standardmäßig aus", seite.locator("#karte .rohre").evaluate("e=>e.classList.contains('aus')"))
     seite.check("[data-ebene=rohre]"); pruefe("Rohre lassen sich einschalten", seite.locator("#karte .rohre").evaluate("e=>!e.classList.contains('aus')")); seite.uncheck("[data-ebene=rohre]")
+    # Fahrwege und Drohnenrouten: aus, bis man sie einschaltet
+    for ebene, selektor in (("fahrwege", ".fahrwege path"), ("drohnen", ".drohnen-route")):
+        pruefe(f"{ebene} gezeichnet", seite.locator(f"#karte {selektor}").count() >= 1)
+        pruefe(f"{ebene} standardmäßig aus", seite.locator(f"#karte g.{ebene}").evaluate("e=>e.classList.contains('aus')"))
+        seite.check(f"[data-ebene={ebene}]"); pruefe(f"{ebene} einschaltbar", seite.locator(f"#karte g.{ebene}").evaluate("e=>!e.classList.contains('aus')")); seite.uncheck(f"[data-ebene={ebene}]")
     # Stockwerke: Ebenen ausblenden und wieder zeigen
     pruefe("Stockwerke werden angeboten", seite.locator("#stockwerke").is_visible() or seite.locator("#ebenen").evaluate("e=>!e.open"))
     seite.locator("#ebenen").evaluate("e=>e.open=true")

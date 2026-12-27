@@ -359,4 +359,11 @@ export const EN = {
   "Erdgeschoss": "Ground floor",
   "{0}. Stock": "Floor {0}",
   "{0} Maschinen": "{0} machines",
+  "Fahrwege (Lastwagen, Autos)": "Vehicle paths (trucks, cars)",
+  "Drohnenrouten": "Drone routes",
+  "Lastwagen-Station": "Truck station",
+  "Haltestelle für Lastwagen": "Truck stop",
+  "fliegt zu {0}": "flies to {0}",
+  "ohne Partner": "no partner",
+  "Umlauf {0}": "round trip {0}",
 };

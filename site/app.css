@@ -290,6 +290,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--ficsit); ou
 .k-teil { background: color-mix(in srgb, var(--ficsit) 25%, var(--grund)); border: 1.5px solid var(--ficsit); }
 .k-steht { border: 1.5px solid var(--krit); }
 .k-waerme { background: linear-gradient(90deg, #e5634d, #e7b556, #7fb894); }
+.k-weg { height: 3px; background: #d98fa0; border-radius: 0; }
+.k-drohne { height: 0; border-top: 2px dashed #c9d37a; border-radius: 0; }
 .k-zug { background: var(--zug); border-radius: 6px; height: 8px; }
 .k-kiste { background: color-mix(in srgb, var(--leise) 45%, var(--grund)); border: 1.5px solid var(--leise); }
 .k-spieler { background: var(--text); border-radius: 50%; width: 10px; height: 10px; }
@@ -533,3 +535,10 @@ body.plan-offen { overflow: hidden; }
 .stockwerke input { accent-color: var(--ficsit); margin: 0; }
 
 .waerme { pointer-events: none; }
+
+/* Fahrwege und Drohnen */
+.fahrwege path { fill: none; stroke: #d98fa0; stroke-width: 1.4; opacity: .6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.lkw-halt { fill: #d98fa0; opacity: .85; }
+.drohnen-route { stroke: #c9d37a; stroke-width: 1.4; stroke-dasharray: 6 4; opacity: .75; vector-effect: non-scaling-stroke; }
+.drohnen-hafen { fill: var(--grund); stroke: #c9d37a; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ebenen { max-height: calc(100% - 130px); overflow-y: auto; }

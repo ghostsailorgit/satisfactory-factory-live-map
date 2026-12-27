@@ -94,6 +94,13 @@ def build_geo():
         rohre = frm("getPipes")
     except Exception:  # sehr alte FRM-Versionen
         rohre = []
+    def optional(endpunkt):
+        try:
+            r = frm(endpunkt)
+            return r if isinstance(r, list) else []
+        except Exception:  # Endpunkt fehlt (ältere FRM-Version) oder das Spiel kennt es nicht
+            return []
+    drohnen_roh, lkw_roh, wege_roh = optional("getDroneStation"), optional("getTruckStation"), optional("getVehiclePaths")
     try:
         poles = frm("getPowerPoles")
     except Exception:  # ältere FRM-Versionen kennen den Endpunkt nicht
@@ -142,6 +149,15 @@ def build_geo():
                 last = q
         if len(flat) >= 4:
             pipe_lines.append([r.get("Fluid") or "", flat])
+    # Drohnen: Hafen mit dem Partner, den er anfliegt; Lastwagen und Autos: Fahrwege (Aufnahmen der Fahrer) und Haltestellen
+    drohnen = [{"n": d.get("Name", ""), "x": m(d["location"]["x"]), "y": m(d["location"]["y"]), "p": d.get("PairedStation") or "",
+                "s": d.get("DroneStatus", ""), "t": d.get("AvgRndTrip", "")} for d in drohnen_roh if d.get("location")]
+    lkw = [{"n": d.get("Name", ""), "x": m(d["location"]["x"]), "y": m(d["location"]["y"])} for d in lkw_roh if d.get("location")]
+    fahrwege = []
+    for w in wege_roh:
+        flat = [v for q in (w.get("PathPoints") or []) for v in (m(q["x"]), m(q["y"]))]
+        if len(flat) >= 4:
+            fahrwege.append(flat)
     rail_lines = []
     for r in rails:
         pts = r.get("SplineData") or []
@@ -192,7 +208,7 @@ def build_geo():
     write("geo.json", {
         "stand": int(time.time()), "bounds": bounds,
         "machines": machines, "generators": generators, "extractors": extractors,
-        "belts": belt_lines, "pipes": pipe_lines, "cables": cable_lines, "masten": list(masten.values()), "nodes": res,
+        "belts": belt_lines, "pipes": pipe_lines, "drohnen": drohnen, "lkw": lkw, "fahrwege": fahrwege, "cables": cable_lines, "masten": list(masten.values()), "nodes": res,
         "hub": {"x": m(h["x"]), "y": m(h["y"])} if h else None,
         "fuels": fuels, "rails": rail_lines, "stations": bahnhoefe, "klassen": {k: v for k, v in klassen.items() if v},
     })

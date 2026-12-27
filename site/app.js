@@ -137,6 +137,26 @@ function zeichne() {
   }
   for (const [art, parts] of Object.entries(jeArt)) el('path', { d: parts.join(''), class: `rohr-${art}` }, schichten.rohre);
 
+  // Fahrwege der Lastwagen und Autos und Drohnenrouten (Hafen zu Partnerhafen, Luftlinie); beides standardmäßig aus
+  schichten.fahrwege = el('g', { class: 'fahrwege' }, svg);
+  const wege = (geo.fahrwege || []).map((pts) => { let d = `M${pts[0]} ${pts[1]}`; for (let i = 2; i < pts.length; i += 2) d += `L${pts[i]} ${pts[i + 1]}`; return d; });
+  if (wege.length) el('path', { d: wege.join('') }, schichten.fahrwege);
+  for (const h of geo.lkw || []) {
+    const q = el('rect', { x: h.x - 4, y: h.y - 4, width: 8, height: 8, class: 'lkw-halt' }, schichten.fahrwege);
+    q.dataset.tipp = `${h.n || tr('Lastwagen-Station')}|${tr('Haltestelle für Lastwagen')}`;
+  }
+  schichten.drohnen = el('g', { class: 'drohnen' }, svg);
+  const hafen = new Map((geo.drohnen || []).map((d) => [d.n, d]));
+  const gezogen = new Set();
+  for (const d of geo.drohnen || []) {
+    const partner = hafen.get(d.p), schluessel = [d.n, d.p].sort().join('|');
+    if (partner && !gezogen.has(schluessel)) { gezogen.add(schluessel); el('line', { x1: d.x, y1: d.y, x2: partner.x, y2: partner.y, class: 'drohnen-route' }, schichten.drohnen); }
+  }
+  for (const d of geo.drohnen || []) {
+    const c = el('circle', { cx: d.x, cy: d.y, r: 5, class: 'drohnen-hafen' }, schichten.drohnen);
+    c.dataset.tipp = `${d.n}|${d.p ? tr('fliegt zu {0}', d.p) : tr('ohne Partner')}${d.t && d.t !== '00:00:00' ? `, ${tr('Umlauf {0}', d.t)}` : ''}`;
+  }
+
   schichten.bahn = el('g', {}, svg);
   for (const r of geo.rails || []) {
     let s = `M${r[0]} ${r[1]}`;
