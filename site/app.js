@@ -1669,6 +1669,56 @@ function vorkommenTafel() {
   kuerze(liste, $('#vorkommen-mehr'), 'vorkommen', 6, ['weiterer Rohstoff', 'weitere Rohstoffe']);
 }
 
+
+/* ---------------------------------------------------------------- Lesezeichen: Kartenausschnitte merken (nur im Browser) */
+let lesezeichen = [];
+try { lesezeichen = JSON.parse(localStorage.getItem('werkplan-lesezeichen') || '[]').filter((l) => l && Number.isFinite(l.x) && Number.isFinite(l.y) && l.w > 0); } catch { lesezeichen = []; }
+const speichereLesezeichen = () => { try { localStorage.setItem('werkplan-lesezeichen', JSON.stringify(lesezeichen)); } catch { /* privat surfen */ } };
+function lesezeichenName() {
+  const mx = vb.x + vb.w / 2, my = vb.y + vb.h / 2, nah = (o, r) => Math.hypot(o.x - mx, o.y - my) < r;
+  const bhf = (geo.stations || []).find((st) => nah(st, Math.max(150, vb.w / 3)));
+  if (bhf) return tr('Bei {0}', bhf.n);
+  if (geo.hub && nah(geo.hub, Math.max(150, vb.w / 3))) return tr('Beim HUB');
+  const zaehler = {};
+  for (const m of geo.machines) if (m.out?.[0] && m.x > vb.x && m.x < vb.x + vb.w && m.y > vb.y && m.y < vb.y + vb.h) zaehler[m.out[0]] = (zaehler[m.out[0]] || 0) + 1;
+  const top = Object.entries(zaehler).sort((a, b) => b[1] - a[1])[0];
+  return top ? tr('Fabrik: {0}', dtm(top[0])) : tr('Ausschnitt {0}', lesezeichen.length + 1);
+}
+function zeichneLesezeichen() {
+  const liste = $('#lz-liste');
+  liste.replaceChildren();
+  lesezeichen.forEach((l, i) => {
+    const li = document.createElement('li'), go = document.createElement('button'), um = document.createElement('button'), weg = document.createElement('button');
+    go.type = um.type = weg.type = 'button';
+    go.className = 'lz-ziel'; go.textContent = l.n;
+    go.addEventListener('click', () => {
+      if (ansicht !== 'karte') $('[data-ansicht=karte]').click();
+      const hoehe = l.w * (svg.clientHeight / svg.clientWidth);
+      setze({ x: l.x - l.w / 2, y: l.y - hoehe / 2, w: l.w, h: hoehe });
+    });
+    um.className = 'lz-klein'; um.textContent = tr('Umbenennen'); um.setAttribute('aria-label', tr('Lesezeichen „{0}“ umbenennen', l.n));
+    um.addEventListener('click', () => {
+      const neu = prompt(tr('Name des Lesezeichens'), l.n);
+      if (neu && neu.trim()) { l.n = neu.trim().slice(0, 40); speichereLesezeichen(); zeichneLesezeichen(); }
+    });
+    weg.className = 'lz-klein'; weg.textContent = '×'; weg.setAttribute('aria-label', tr('Lesezeichen „{0}“ löschen', l.n)); weg.title = tr('Löschen');
+    weg.addEventListener('click', () => { lesezeichen.splice(i, 1); speichereLesezeichen(); zeichneLesezeichen(); });
+    li.append(go, um, weg); liste.appendChild(li);
+  });
+  $('#lz-zahl').textContent = lesezeichen.length ? `(${lesezeichen.length})` : '';
+}
+$('#lz-neu').addEventListener('click', () => {
+  if (!geo || !vb) return;
+  const mx = vb.x + vb.w / 2, my = vb.y + vb.h / 2;
+  if (lesezeichen.length >= 30) lesezeichen.shift();
+  let name = lesezeichenName();
+  for (let k = 2; lesezeichen.some((l) => l.n === name); k++) name = `${lesezeichenName()} ${k}`;
+  lesezeichen.push({ n: name, x: Math.round(mx), y: Math.round(my), w: Math.round(vb.w) });
+  speichereLesezeichen(); zeichneLesezeichen();
+  $('#lesezeichen').open = true;
+});
+zeichneLesezeichen();
+
 /* ---------------------------------------------------------------- Lager (Kisten, jede Minute) */
 const KISTE = { 'Industrial Storage Container': [6, 4], 'Storage Container': [5, 2.5] };
 function zeichneLager() {

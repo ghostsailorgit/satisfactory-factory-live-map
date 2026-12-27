@@ -72,6 +72,20 @@ def lauf(browser, breite):
         pruefe("Wasser-Schalter fügt eine Karte hinzu", seite.locator("#ketten .kette-karte").count() == n + 1)
         seite.click("#wasser")
     seite.click("[data-ansicht=karte]")
+    # Lesezeichen: merken, woanders hinzoomen, zurückspringen, löschen
+    seite.click("[data-reiter=lage]")
+    vor = seite.get_attribute("#karte", "viewBox")
+    seite.click("#lesezeichen summary") if not seite.locator("#lesezeichen").evaluate("e=>e.open") else None
+    seite.click("#lz-neu"); pruefe("Lesezeichen angelegt", seite.locator("#lz-liste li").count() == 1)
+    seite.click("[data-zoom='1']"); seite.click("[data-zoom='1']"); seite.wait_for_timeout(400)
+    pruefe("Zoom ändert den Ausschnitt", seite.get_attribute("#karte", "viewBox") != vor)
+    seite.click(".lz-ziel"); seite.wait_for_timeout(300)
+    nach = [float(x) for x in seite.get_attribute("#karte", "viewBox").split()]; ziel = [float(x) for x in vor.split()]
+    pruefe("Lesezeichen springt zurück", abs(nach[2] - ziel[2]) / ziel[2] < 0.02 and abs(nach[0] - ziel[0]) < ziel[2] * 0.02, f"{nach} {ziel}")
+    seite.reload(); seite.wait_for_timeout(1500)
+    pruefe("Lesezeichen bleibt nach dem Neuladen", seite.locator("#lz-liste li").count() == 1)
+    seite.locator("#lesezeichen").evaluate("e=>e.open=true")
+    seite.click(".lz-klein[aria-label*='öschen'], .lz-klein[aria-label*='elete']"); pruefe("Lesezeichen gelöscht", seite.locator("#lz-liste li").count() == 0)
     # Planer und Übersicht (nur breit)
     seite.click("[data-reiter=ziele]")
     seite.fill("#plan-item", "Computer"); seite.fill("#plan-menge", "5"); seite.wait_for_timeout(300)
