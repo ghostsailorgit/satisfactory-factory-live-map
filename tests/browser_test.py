@@ -53,6 +53,11 @@ def lauf(browser, breite):
     seite.click("#r-wasser"); pruefe("Wasser-Tafel", seite.locator("#wasser-bedarf").inner_text() not in ("", "–"))
     # Engpass verwerfen und zurückholen
     seite.click("[data-reiter=produktion]")
+    pruefe("Vorschläge sind standardmäßig aus", seite.locator(".engpass-vorschlag").count() == 0)
+    seite.click("#vorschlaege"); seite.wait_for_timeout(200)
+    pruefe("Vorschläge lassen sich einschalten", seite.locator(".engpass-vorschlag").count() >= 1 or seite.locator("#engpass-liste li").count() == 0)
+    seite.click("#vorschlaege"); seite.wait_for_timeout(200)
+    pruefe("Vorschläge lassen sich ausschalten", seite.locator(".engpass-vorschlag").count() == 0)
     vorher = seite.locator("#engpass-liste li").count()
     if vorher:
         seite.locator(".verwerfen").first.click()

@@ -748,6 +748,24 @@ function alternative(item, fehlt, vorbild, freiK) {
 function verworfene() { try { return JSON.parse(localStorage.getItem('werkplan-verworfen') || '{}'); } catch { return {}; } }
 function speichereVerworfene(w) { try { localStorage.setItem('werkplan-verworfen', JSON.stringify(w)); } catch { /* privat surfen */ } }
 
+/* Ein konkreter Lösungsvorschlag je Engpass (nur auf Wunsch): was bauen, was es kostet, wo es Platz gibt */
+function vorschlag(z, freiK, hub) {
+  if (z.vonHand) return '';
+  const teile = [];
+  if (z.mehr && z.typ) {
+    teile.push(tr('{0} bauen', stueckzahl(z.mehr, z.typ)));
+    const mw = strombedarf({ [z.typ]: z.mehr });
+    if (mw > 0) teile.push(tr('das braucht {0} MW Strom', fmt(mw)));
+  }
+  if (z.roh) {
+    const v = vorkommenFuer(geo.nodes, z.item, z.fehlt, hub);
+    if (v) teile.push(v.gedeckt ? tr(v.liste.length === 1 ? 'ein freies Vorkommen deckt es, das nächste {1} m vom HUB' : '{0} freie Vorkommen decken es, das nächste {1} m vom HUB', v.liste.length, fmt(v.naechstes)) : tr('alle {0} freien Vorkommen reichen nicht, das nächste liegt {1} m vom HUB', v.liste.length, fmt(v.naechstes)));
+    else teile.push(tr('es ist kein freies Vorkommen mehr da'));
+  }
+  const luecke = (z.dafuer || []).map(([i, v]) => [i, v - (freiK[i] || 0)]).filter(([, d]) => d > 0.5);
+  if (z.dafuer?.length) teile.push(luecke.length ? tr('dafür fehlen noch {0} pro Minute', aufzaehlung(luecke.map(([i, d]) => `${fmt(d)} ${dtm(i)}`))) : tr('die nötigen Zutaten sind in der Fabrik frei'));
+  return teile.length ? `${tr('Vorschlag:')} ${teile.join('; ')}.` : '';
+}
 function engpaesse() {
   const { angebot, bedarf, hersteller, quellen: foerderer, fuerStrom } = bilanz(geo.machines, geo.extractors, kraftwerksGruppen());
   const frei = {};
@@ -809,6 +827,8 @@ function engpaesse() {
     v.type = 'button'; v.className = 'verwerfen'; v.textContent = tr('Verwerfen');
     v.title = tr('Ausblenden, bis sich Bedarf oder Kapazität ändern');
     v.addEventListener('click', () => { const w = verworfene(); w[z.item] = { b: z.b, a: z.a }; speichereVerworfene(w); engpaesse(); });
+    const vs = zeigeVorschlaege ? vorschlag(z, freiK, hub) : '';
+    if (vs) { const q = document.createElement('p'); q.className = 'engpass-detail engpass-vorschlag'; q.textContent = vs; li.append(q); }
     if (z.alt) {
       const h = document.createElement('p');
       h.className = 'engpass-detail engpass-alt';
@@ -941,6 +961,8 @@ function zeichneWasser() {
 }
 
 /* ---------------------------------------------------------------- Zu tun: das Dringendste aus allen Auswertungen */
+let zeigeVorschlaege = false;
+try { zeigeVorschlaege = localStorage.getItem('werkplan-vorschlaege') === '1'; } catch { /* privat surfen */ }
 let letzteEngpaesse = [], stehendeGruppen = [];
 function zuTun() {
   if (!live || !geo) return;
@@ -1535,6 +1557,13 @@ function zeichneRezepte() {
   if (versteckt) { const p = document.createElement('p'); p.className = 'hinweis'; p.textContent = tr(versteckt === 1 ? 'Ein noch gesperrtes Rezept ist ausgeblendet.' : '{0} noch gesperrte Rezepte sind ausgeblendet.', versteckt); inhalt.append(p); }
 }
 function zeigeGesperrteSchalter() { $('#rezept-gesperrt').setAttribute('aria-checked', String(zeigeGesperrte)); }
+$('#vorschlaege').setAttribute('aria-checked', String(zeigeVorschlaege));
+$('#vorschlaege').addEventListener('click', () => {
+  zeigeVorschlaege = !zeigeVorschlaege;
+  try { localStorage.setItem('werkplan-vorschlaege', zeigeVorschlaege ? '1' : '0'); } catch { /* privat surfen */ }
+  $('#vorschlaege').setAttribute('aria-checked', String(zeigeVorschlaege));
+  if (geo) engpaesse();
+});
 $('#rezept-gesperrt').addEventListener('click', () => {
   zeigeGesperrte = !zeigeGesperrte;
   try { localStorage.setItem('werkplan-gesperrte', zeigeGesperrte ? '1' : '0'); } catch { /* privat surfen */ }
