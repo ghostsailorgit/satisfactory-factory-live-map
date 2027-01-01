@@ -7,7 +7,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Rechenproben, Wächter, Push, HTTP
         run: |
           docker run --rm -v "$PWD":/w -w /w node:22-alpine node tests/planer.test.mjs
